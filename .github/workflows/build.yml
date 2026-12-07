@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    paths-ignore: ["**.md"]
   pull_request:
+    paths-ignore: ["**.md"]
   workflow_dispatch:
 
 concurrency:
@@ -40,6 +42,7 @@ jobs:
           name: log-test
           path: test.log
           if-no-files-found: ignore
+          retention-days: 14
 
   android:
     name: Android-APK
@@ -85,12 +88,14 @@ jobs:
           name: Schluckspecht-android
           path: Schluckspecht.apk
           if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: log-android
           path: build-android.log
           if-no-files-found: ignore
+          retention-days: 14
 
   ios:
     name: iOS-IPA (unsigniert)
@@ -118,17 +123,21 @@ jobs:
           name: Schluckspecht-ios
           path: Schluckspecht.ipa
           if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: log-ios
           path: build-ios.log
           if-no-files-found: ignore
+          retention-days: 14
 
   publish:
     name: Builds veröffentlichen
     needs: [test, android, ios]
-    if: always() && github.event_name != 'pull_request'
+    # Nicht bei abgebrochenen Läufen (sonst überschreibt ein abgebrochener Lauf die
+    # letzten guten Builds) und nur für main bzw. Versions-Tags.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -136,7 +145,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          path: dist
+          path: new
           merge-multiple: true
       - name: Status auf Branch „builds“ ablegen
         env:
@@ -146,31 +155,38 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           set -e
-          mkdir -p dist && cd dist
+          REMOTE="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          mkdir dist && cd dist
+          git init -q -b builds
+          # Vorherigen Stand holen: Schlägt eine Plattform fehl, bleibt ihr letzter guter Build liegen.
+          if git fetch -q --depth 1 "$REMOTE" builds; then
+            git checkout -q FETCH_HEAD -- . || true
+          fi
+          rm -f *.log
+          cp -f ../new/* . 2>/dev/null || true
+          for f in *.log; do [ -f "$f" ] && tail -n 300 "$f" > "$f.tail" && mv "$f.tail" "$f"; done
           {
             echo "# Schluckspecht – Build #${GITHUB_RUN_NUMBER}"
             echo
             echo "- Commit: ${GITHUB_SHA}"
             echo "- Lauf: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
             echo "- Tests: ${TEST}"
-            echo "- Android: ${ANDROID}"
-            echo "- iOS: ${IOS}"
+            echo "- Android: ${ANDROID}$([ "$ANDROID" = success ] || echo ' (APK ist vom letzten erfolgreichen Build)')"
+            echo "- iOS: ${IOS}$([ "$IOS" = success ] || echo ' (IPA ist vom letzten erfolgreichen Build)')"
           } > STATUS.md
-          for f in *.log; do [ -f "$f" ] && tail -n 300 "$f" > "$f.tail" && mv "$f.tail" "$f"; done
           ls -la
-          git init -q -b builds
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -qm "Build #${GITHUB_RUN_NUMBER} von ${GITHUB_SHA::7}: Android ${ANDROID}, iOS ${IOS}"
-          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" builds
+          git push -qf "$REMOTE" HEAD:builds
       - name: Release veröffentlichen
         if: needs.android.result == 'success' && needs.ios.result == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          cd dist
+          cd new
           NOTES="Build #${GITHUB_RUN_NUMBER} von ${GITHUB_SHA::7}
 
           - **Schluckspecht.apk** – Android: herunterladen, öffnen, Installation aus unbekannten Quellen erlauben.
@@ -181,7 +197,16 @@ jobs:
           else
             TAG="latest"
             TITLE="Schluckspecht (neuester Build #${GITHUB_RUN_NUMBER})"
-            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
           fi
-          gh release create "$TAG" Schluckspecht.apk Schluckspecht.ipa \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # Vorhandenes Release an Ort und Stelle aktualisieren – die Download-Links bleiben gültig.
+            if [ "$TAG" = latest ]; then
+              gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/latest" \
+                -f sha="$GITHUB_SHA" -F force=true > /dev/null
+            fi
+            gh release upload "$TAG" Schluckspecht.apk Schluckspecht.ipa --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES" --latest
+          else
+            gh release create "$TAG" Schluckspecht.apk Schluckspecht.ipa \
+              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest
+          fi

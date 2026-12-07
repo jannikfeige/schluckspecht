@@ -7,12 +7,16 @@ class PlaceCategory {
     required this.description,
     required this.searchLabel,
     required this.selectors,
-  });
+    String? shortLabel,
+  }) : shortLabel = shortLabel ?? label;
 
   /// Stabile ID zum Speichern der Auswahl.
   final String id;
   final String emoji;
   final String label;
+
+  /// Kurzform für den Chip oben (wenig Platz).
+  final String shortLabel;
   final String description;
 
   /// Für „Suche nach …“, z. B. „Spirituosenläden“.
@@ -37,6 +41,7 @@ const List<PlaceCategory> kCategories = [
     id: 'any',
     emoji: '🧭',
     label: 'Hauptsache Promille',
+    shortLabel: 'Promille',
     description: 'Spirituosen, Getränkemarkt, Wein, Späti & Kiosk',
     searchLabel: 'allem mit Promille',
     selectors: [_alcohol, _beverages, _wine, _kiosk, _convenience],

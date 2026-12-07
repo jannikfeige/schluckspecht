@@ -11,6 +11,7 @@ class FakeLocationSource implements LocationSource {
   FakeLocationSource({this.status = LocationStatus.granted, this.afterRequest});
 
   LocationStatus status;
+  bool precise = true;
 
   /// Status, den eine Nachfrage liefert (sonst [status]).
   LocationStatus? afterRequest;
@@ -18,7 +19,10 @@ class FakeLocationSource implements LocationSource {
   int requests = 0;
   int appSettingsOpened = 0;
 
-  void emit(double lat, double lon) => positionsController.add(GeoPoint(lat, lon, accuracy: 5));
+  int positionsCalls = 0;
+
+  void emit(double lat, double lon, {double accuracy = 5}) =>
+      positionsController.add(GeoPoint(lat, lon, accuracy: accuracy));
 
   @override
   Future<LocationStatus> checkPermission({required bool request}) async {
@@ -30,10 +34,18 @@ class FakeLocationSource implements LocationSource {
   }
 
   @override
-  Future<GeoPoint?> lastKnown() async => null;
+  Future<bool> isPrecise() async => precise;
+
+  GeoPoint? last;
 
   @override
-  Stream<GeoPoint> positions() => positionsController.stream;
+  Future<GeoPoint?> lastKnown() async => last;
+
+  @override
+  Stream<GeoPoint> positions() {
+    positionsCalls++;
+    return positionsController.stream;
+  }
 
   @override
   Future<void> openAppSettings() async => appSettingsOpened++;
@@ -67,10 +79,17 @@ class FakePlaceSearch implements PlaceSearch {
 
   Future<SearchResult> Function(PlaceCategory category, double lat, double lon) handler;
   final List<String> calls = [];
+  final List<bool Function()?> cancelChecks = [];
 
   @override
-  Future<SearchResult> searchNearest(PlaceCategory category, double lat, double lon) {
+  Future<SearchResult> searchNearest(
+    PlaceCategory category,
+    double lat,
+    double lon, {
+    bool Function()? isCancelled,
+  }) {
     calls.add(category.id);
+    cancelChecks.add(isCancelled);
     return handler(category, lat, lon);
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:schluckspecht/src/app.dart';
+import 'package:schluckspecht/src/ui/compass_dial.dart';
 import 'package:schluckspecht/src/services/sources.dart';
 
 import 'fakes.dart';
@@ -17,10 +18,14 @@ void main() {
   Future<(FakeLocationSource, FakeHeadingSource)> pumpApp(
     WidgetTester tester, {
     FakeLocationSource? location,
+    Size size = const Size(393, 852),
+    double textScale = 1,
   }) async {
-    tester.view.physicalSize = const Size(393 * 3, 852 * 3);
+    tester.view.physicalSize = size * 3;
     tester.view.devicePixelRatio = 3;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
     final loc = location ?? FakeLocationSource();
     final heading = FakeHeadingSource();
@@ -108,4 +113,27 @@ void main() {
     expect(location.appSettingsOpened, 1);
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final (name, size) in [
+    ('iPhone SE (1.)', Size(320, 568)),
+    ('iPhone SE (3.)', Size(375, 667)),
+    ('iPhone 13 mini', Size(375, 812)),
+  ]) {
+    testWidgets('$name mit großer Schrift: kein Überlauf, Kompass bleibt groß', (tester) async {
+      final (location, heading) = await pumpApp(tester, size: size, textScale: 2);
+      location.emit(0, 0, accuracy: 2000);
+      heading.emit(0, accuracy: 60);
+      await tester.pump();
+      await frames(tester);
+
+      expect(tester.takeException(), isNull);
+      final dial = tester.getSize(find.byType(CompassDial));
+      expect(dial.shortestSide, greaterThan(size.width * 0.4), reason: 'Kompass: $dial');
+      expect(find.text('120'), findsOneWidget);
+      expect(find.textContaining('ungefährer Standort'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await frames(tester);
+    });
+  }
 }

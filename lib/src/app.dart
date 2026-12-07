@@ -31,7 +31,7 @@ class _SchluckspechtAppState extends State<SchluckspechtApp> {
       );
     }
     return CompassController(
-      locationSource: const GeolocatorLocationSource(),
+      locationSource: GeolocatorLocationSource(),
       headingSource: const SensorHeadingSource(),
       placeSearch: OverpassClient(),
       settings: PrefsSettingsStore(),
@@ -51,6 +51,9 @@ class _SchluckspechtAppState extends State<SchluckspechtApp> {
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       themeMode: ThemeMode.dark,
+      // Große Systemschrift ja, aber gedeckelt – sonst bleibt für den Kompass kein Platz.
+      builder: (context, child) =>
+          MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child!),
       home: CompassScreen(controller: _controller),
     );
   }

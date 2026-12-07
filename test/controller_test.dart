@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:schluckspecht/src/compass_controller.dart';
 import 'package:schluckspecht/src/geo.dart';
@@ -172,6 +173,162 @@ void main() {
     location.emit(-800 / 111195, 0); // weg vom Ziel: Abstand ~1204 m > 1500 − 800
     await settle();
     expect(search.calls, hasLength(2));
+    c.dispose();
+  });
+
+  test('Position springt während der Suche weit weg → danach sofort neu suchen', () async {
+    final location = FakeLocationSource();
+    final first = Completer<SearchResult>();
+    final search = FakePlaceSearch((c, lat, lon) {
+      if (first.isCompleted) {
+        return Future.value(
+          SearchResult(places: [placeAt('neu', 3000, 0)], radius: 1500, lat: lat, lon: lon),
+        );
+      }
+      return first.future;
+    });
+    final c = buildController(location: location, search: search);
+    await c.start();
+    location.emit(0, 0); // z. B. alte gespeicherte Position
+    await settle();
+    expect(search.calls, hasLength(1));
+
+    location.emit(3000 / 111195, 0); // echter Fix, 3 km weiter
+    await settle();
+    expect(search.calls, hasLength(1), reason: 'Suche läuft noch');
+
+    first.complete(resultOf([placeAt('alt', 0, 100)]));
+    await settle();
+    await settle();
+    expect(search.calls, hasLength(2));
+    expect(c.target!.place.id, 'neu');
+    c.dispose();
+  });
+
+  test('gedrosselte Neusuche wird nachgeholt, auch ohne neue GPS-Punkte', () {
+    fakeAsync((async) {
+      final location = FakeLocationSource();
+      final start = DateTime(2026, 12, 7, 22);
+      final search = FakePlaceSearch((c, lat, lon) async => resultOf([placeAt('a', 0, 900)]));
+      final c = buildController(
+        location: location,
+        search: search,
+        clock: () => start.add(async.elapsed),
+      );
+      c.start();
+      async.flushMicrotasks();
+      location.emit(0, 0);
+      async.flushMicrotasks();
+      expect(search.calls, hasLength(1));
+
+      async.elapse(const Duration(seconds: 5));
+      location.emit(-800 / 111195, 0); // Ziel jetzt ~1204 m weg > 1500 − 800
+      async.flushMicrotasks();
+      expect(search.calls, hasLength(1), reason: 'erst nach 15 s');
+
+      async.elapse(const Duration(seconds: 11));
+      expect(search.calls, hasLength(2), reason: 'Timer holt die Suche nach');
+      c.dispose();
+    });
+  });
+
+  test('Standortfehler: erneuter Versuch mit wachsendem Abstand', () {
+    fakeAsync((async) {
+      final location = FakeLocationSource();
+      final c = buildController(location: location);
+      c.start();
+      async.flushMicrotasks();
+      expect(location.positionsCalls, 1);
+
+      location.positionsController.addError(Exception('aus'));
+      async.elapse(const Duration(milliseconds: 2900));
+      expect(location.positionsCalls, 1);
+      async.elapse(const Duration(milliseconds: 200));
+      expect(location.positionsCalls, 2, reason: 'nach 3 s');
+
+      location.positionsController.addError(Exception('aus'));
+      async.elapse(const Duration(seconds: 5));
+      expect(location.positionsCalls, 2);
+      async.elapse(const Duration(seconds: 1, milliseconds: 100));
+      expect(location.positionsCalls, 3, reason: 'dann nach 6 s');
+
+      location.emit(0, 0); // Erfolg setzt den Abstand zurück
+      async.flushMicrotasks();
+      location.positionsController.addError(Exception('aus'));
+      async.elapse(const Duration(seconds: 3, milliseconds: 100));
+      expect(location.positionsCalls, 4);
+      c.dispose();
+    });
+  });
+
+  test('ungefährer Standort → Warnung, Einstellungen öffnen', () async {
+    final location = FakeLocationSource()..precise = false;
+    final c = buildController(location: location);
+    await c.start();
+    expect(c.approximateLocation, isTrue);
+    await c.fixApproximateLocation();
+    expect(location.appSettingsOpened, 1);
+    c.dispose();
+
+    final precise = FakeLocationSource();
+    final d = buildController(location: precise);
+    await d.start();
+    precise.emit(0, 0, accuracy: 20);
+    await settle();
+    expect(d.approximateLocation, isFalse);
+    precise.emit(0, 0, accuracy: 2000);
+    await settle();
+    expect(d.approximateLocation, isTrue, reason: 'GPS extrem ungenau');
+    d.dispose();
+  });
+
+  test('Kategoriewechsel bricht die laufende Suche ab', () async {
+    final location = FakeLocationSource();
+    final slow = Completer<SearchResult>();
+    final search = FakePlaceSearch((c, lat, lon) {
+      if (c.id == 'any') return slow.future;
+      return Future.value(resultOf([placeAt('x', 0, 10)]));
+    });
+    final c = buildController(location: location, search: search);
+    await c.start();
+    location.emit(0, 0);
+    await settle();
+    final isCancelled = search.cancelChecks.first!;
+    expect(isCancelled(), isFalse);
+
+    await c.setCategory(categoryById('bar'));
+    expect(isCancelled(), isTrue);
+    slow.completeError(const SearchCancelled());
+    await settle();
+    expect(c.phase, SearchPhase.done, reason: 'Abbruch ist kein Fehler');
+    expect(c.target!.place.id, 'x');
+    c.dispose();
+  });
+
+  test('Hintergrund-Aktualisierung lässt das Ziel stehen', () async {
+    final location = FakeLocationSource();
+    var now = DateTime(2026, 12, 7, 22);
+    Completer<SearchResult>? pending;
+    final search = FakePlaceSearch((c, lat, lon) {
+      if (pending == null) return Future.value(resultOf([placeAt('a', 0, 900)]));
+      return pending.future;
+    });
+    final c = buildController(location: location, search: search, clock: () => now);
+    await c.start();
+    location.emit(0, 0);
+    await settle();
+    expect(c.target, isNotNull);
+
+    pending = Completer();
+    now = now.add(const Duration(minutes: 1));
+    location.emit(-800 / 111195, 0);
+    await settle();
+    expect(c.phase, SearchPhase.searching);
+    expect(c.refreshing, isTrue);
+    expect(c.searchingWithoutTarget, isFalse);
+    expect(c.target, isNotNull);
+    pending.complete(resultOf([placeAt('b', 0, 100)]));
+    await settle();
     c.dispose();
   });
 

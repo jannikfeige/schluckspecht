@@ -24,6 +24,9 @@ class DemoLocationSource implements LocationSource {
   Future<LocationStatus> checkPermission({required bool request}) async => LocationStatus.granted;
 
   @override
+  Future<bool> isPrecise() async => true;
+
+  @override
   Future<GeoPoint?> lastKnown() async => _demoHome;
 
   @override
@@ -65,7 +68,12 @@ class DemoPlaceSearch implements PlaceSearch {
   const DemoPlaceSearch();
 
   @override
-  Future<SearchResult> searchNearest(PlaceCategory category, double lat, double lon) async {
+  Future<SearchResult> searchNearest(
+    PlaceCategory category,
+    double lat,
+    double lon, {
+    bool Function()? isCancelled,
+  }) async {
     await Future<void>.delayed(const Duration(milliseconds: 600));
     Place at(String id, double dNorth, double dEast, Map<String, String> tags) => Place(
       id: 'node/$id',

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:heading_sensor/heading_sensor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,6 +39,10 @@ enum LocationStatus {
 /// Quelle für Standortdaten.
 abstract interface class LocationSource {
   Future<LocationStatus> checkPermission({required bool request});
+
+  /// `false`, wenn nur der ungefähre Standort erlaubt ist (Android 12+ „Ungefähr“,
+  /// iOS „Genauer Standort“ aus).
+  Future<bool> isPrecise();
   Future<GeoPoint?> lastKnown();
   Stream<GeoPoint> positions();
   Future<void> openAppSettings();
@@ -61,7 +66,21 @@ abstract interface class SettingsStore {
 
 /// Standort über das geolocator-Plugin.
 class GeolocatorLocationSource implements LocationSource {
-  const GeolocatorLocationSource();
+  GeolocatorLocationSource();
+
+  /// Android: statt Google Play Services den System-LocationManager nehmen. Wird
+  /// eingeschaltet, wenn der Nutzer den Dialog „Google-Standortgenauigkeit“
+  /// abgelehnt hat – sonst käme der bei jedem neuen Abo wieder.
+  bool _useLocationManager = false;
+
+  /// Ältere „letzte bekannte“ Positionen werden ignoriert.
+  static const Duration maxLastKnownAge = Duration(minutes: 10);
+
+  static bool get _isAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get _isApple =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
 
   @override
   Future<LocationStatus> checkPermission({required bool request}) async {
@@ -85,19 +104,77 @@ class GeolocatorLocationSource implements LocationSource {
   }
 
   @override
+  Future<bool> isPrecise() async {
+    try {
+      return await Geolocator.getLocationAccuracy() != LocationAccuracyStatus.reduced;
+    } catch (_) {
+      return true; // z. B. im Web nicht unterstützt
+    }
+  }
+
+  @override
   Future<GeoPoint?> lastKnown() async {
     try {
       final position = await Geolocator.getLastKnownPosition();
-      return position == null ? null : _toPoint(position);
+      if (position == null) return null;
+      if (DateTime.now().difference(position.timestamp) > maxLastKnownAge) return null;
+      return _toPoint(position);
     } catch (_) {
       return null; // z. B. im Web nicht unterstützt
     }
   }
 
+  LocationSettings _settings() {
+    if (_isAndroid) {
+      return AndroidSettings(
+        accuracy: LocationAccuracy.best,
+        distanceFilter: 3,
+        intervalDuration: const Duration(seconds: 2),
+        forceLocationManager: _useLocationManager,
+      );
+    }
+    if (_isApple) {
+      return AppleSettings(
+        accuracy: LocationAccuracy.best,
+        distanceFilter: 3,
+        activityType: ActivityType.fitness,
+        pauseLocationUpdatesAutomatically: false,
+        allowBackgroundLocationUpdates: false,
+      );
+    }
+    return const LocationSettings(accuracy: LocationAccuracy.best, distanceFilter: 3);
+  }
+
   @override
-  Stream<GeoPoint> positions() => Geolocator.getPositionStream(
-    locationSettings: const LocationSettings(accuracy: LocationAccuracy.best, distanceFilter: 3),
-  ).map(_toPoint);
+  Stream<GeoPoint> positions() {
+    late final StreamController<GeoPoint> controller;
+    StreamSubscription<Position>? subscription;
+
+    void subscribe() {
+      subscription = Geolocator.getPositionStream(locationSettings: _settings()).listen(
+        (position) => controller.add(_toPoint(position)),
+        onError: (Object error, StackTrace stack) async {
+          if (error is LocationServiceDisabledException && _isAndroid && !_useLocationManager) {
+            // Ortung ist an, aber der Play-Services-Dialog wurde abgelehnt:
+            // ohne Play Services weitermachen.
+            await subscription?.cancel();
+            if (!controller.isClosed && await Geolocator.isLocationServiceEnabled()) {
+              _useLocationManager = true;
+              if (!controller.isClosed) subscribe();
+              return;
+            }
+          }
+          if (!controller.isClosed) controller.addError(error, stack);
+        },
+      );
+    }
+
+    controller = StreamController<GeoPoint>(
+      onListen: subscribe,
+      onCancel: () => subscription?.cancel(),
+    );
+    return controller.stream;
+  }
 
   static GeoPoint _toPoint(Position p) =>
       GeoPoint(p.latitude, p.longitude, accuracy: p.accuracy, altitude: p.altitude);

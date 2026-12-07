@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../geo.dart';
 import '../models/place.dart';
 import 'overpass.dart';
@@ -61,6 +63,9 @@ bool needsRefetch({
   required double? nearestDistance,
 }) {
   final moved = distanceMeters(result.lat, result.lon, lat, lon);
+  // Kaum bewegt: Eine neue Suche vom (fast) selben Punkt brächte nichts Neues. Das
+  // fängt auch Gebäude ab, deren Mittelpunkt knapp außerhalb des Radius liegt.
+  if (moved < math.max(30.0, result.radius * 0.02)) return false;
   if (nearestDistance == null) {
     // Nichts gefunden: erst nach einer ordentlichen Strecke wieder fragen.
     return moved > result.radius / 10;

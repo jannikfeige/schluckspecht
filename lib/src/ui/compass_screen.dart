@@ -57,7 +57,7 @@ class _CompassScreenState extends State<CompassScreen> {
         target != null &&
         _c.heading != null &&
         _c.compassAvailable &&
-        _c.phase != SearchPhase.searching;
+        !_c.searchingWithoutTarget;
     if (!usable) {
       _onTarget = false;
       return;
@@ -118,7 +118,11 @@ class _CompassScreenState extends State<CompassScreen> {
                 _c.locationStatus == LocationStatus.granted || _c.locationStatus == null;
             return Column(
               children: [
-                _Header(emoji: _c.category.emoji, label: _c.category.label, onTap: _chooseCategory),
+                _Header(
+                  emoji: _c.category.emoji,
+                  label: _c.category.shortLabel,
+                  onTap: _chooseCategory,
+                ),
                 Expanded(child: granted ? _buildCompass(context) : PermissionPanel(controller: _c)),
                 _Footer(onTapOsm: _openOsmCopyright),
               ],
@@ -130,17 +134,26 @@ class _CompassScreenState extends State<CompassScreen> {
   }
 
   Widget _buildCompass(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          _buildCompassColumn(context, compact: constraints.maxHeight < 560),
+    );
+  }
+
+  Widget _buildCompassColumn(BuildContext context, {required bool compact}) {
     final heading = _c.heading?.heading;
     final target = _c.target;
-    final searching = _c.phase == SearchPhase.searching;
+    // Eine Hintergrund-Aktualisierung lässt das bekannte Ziel stehen.
+    final searching = _c.searchingWithoutTarget;
     final status = _statusText();
+    final gap = compact ? 6.0 : 12.0;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
         children: [
           const SizedBox(height: 4),
-          _StatusLine(text: status.$1, tone: status.$2, busy: status.$3),
+          _StatusLine(text: status.text, tone: status.tone, busy: status.busy, onTap: status.onTap),
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -169,51 +182,90 @@ class _CompassScreenState extends State<CompassScreen> {
             ),
           ),
           DistanceDisplay(distance: searching ? null : target?.distance, unit: _c.unit),
-          const SizedBox(height: 10),
+          SizedBox(height: compact ? 6 : 10),
           RevealCard(controller: _c, onOpenMaps: _openMaps, onChangeCategory: _chooseCategory),
-          const SizedBox(height: 12),
+          SizedBox(height: gap),
           _StatsRow(controller: _c, onTarget: _onTarget),
-          const SizedBox(height: 4),
-          _CategorySwitcher(
-            onPrevious: () => _c.cycleCategory(-1),
-            onNext: () => _c.cycleCategory(1),
-            onOpen: _chooseCategory,
-          ),
+          // Auf kleinen Displays bleibt der Kompass wichtiger; Kategorie geht
+          // weiterhin über den Chip oben oder per Wischen.
+          if (compact)
+            const SizedBox(height: 8)
+          else ...[
+            const SizedBox(height: 4),
+            _CategorySwitcher(
+              onPrevious: () => _c.cycleCategory(-1),
+              onNext: () => _c.cycleCategory(1),
+              onOpen: _chooseCategory,
+            ),
+          ],
         ],
       ),
     );
   }
 
-  /// Statuszeile: (Text, Ton, läuft gerade etwas).
-  (String, _Tone, bool) _statusText() {
+  /// Text, Ton und Aktion der Statuszeile.
+  _Status _statusText() {
     final c = _c;
-    if (c.locationStatus == null) return ('Standort wird geprüft …', _Tone.muted, true);
-    if (c.position == null) return ('Suche GPS-Signal …', _Tone.muted, true);
-    if (c.phase == SearchPhase.searching) {
-      return ('Suche nach ${c.category.searchLabel} …', _Tone.muted, true);
+    if (c.locationStatus == null) return const _Status('Standort wird geprüft …', busy: true);
+    if (c.position == null) return const _Status('Suche GPS-Signal …', busy: true);
+    final target = c.target;
+    if (target == null) {
+      if (c.phase == SearchPhase.searching) {
+        return _Status('Suche nach ${c.category.searchLabel} …', busy: true);
+      }
+      if (c.phase == SearchPhase.error) {
+        // „Nochmal“-Knopf sitzt in der Karte darunter.
+        return _Status(c.errorMessage ?? 'Suche fehlgeschlagen.', tone: _Tone.warning);
+      }
+      if (c.nothingFound) {
+        final radius = formatDistance(c.result?.radius.toDouble() ?? 50000, c.unit);
+        return _Status('Nichts im Umkreis von $radius. Andere Kategorie?', tone: _Tone.warning);
+      }
+      return const _Status('Gleich geht’s los …', busy: true);
     }
-    if (c.phase == SearchPhase.error) {
-      return (c.errorMessage ?? 'Suche fehlgeschlagen.', _Tone.warning, false);
+    // Ab hier gibt es ein Ziel; eine laufende Aktualisierung zeigt nur den Punkt.
+    final busy = c.refreshing;
+    if (c.approximateLocation) {
+      return _Status(
+        'Nur ungefährer Standort – tippen für „Genauer Standort“',
+        tone: _Tone.warning,
+        busy: busy,
+        onTap: c.fixApproximateLocation,
+      );
     }
-    if (c.nothingFound) {
-      final radius = formatDistance(c.result?.radius.toDouble() ?? 50000, c.unit);
-      return ('Nichts im Umkreis von $radius. Andere Kategorie?', _Tone.warning, false);
-    }
-    if (c.target == null) return ('Gleich geht’s los …', _Tone.muted, true);
     if (!c.compassAvailable) {
-      return ('Kein Kompass: Nadel zeigt relativ zu Norden', _Tone.warning, false);
+      return _Status(
+        'Kein Kompass: Nadel zeigt relativ zu Norden',
+        tone: _Tone.warning,
+        busy: busy,
+      );
     }
-    if (c.heading == null) return ('Warte auf Kompass …', _Tone.muted, true);
+    if (c.heading == null) return const _Status('Warte auf Kompass …', busy: true);
     if (c.needsCalibration) {
-      return ('Kompass ungenau – Handy in einer 8 schwenken', _Tone.warning, false);
+      return _Status(
+        'Kompass ungenau – Handy in einer 8 schwenken',
+        tone: _Tone.warning,
+        busy: busy,
+      );
     }
-    if (_onTarget) return ('Geradeaus! Prost 🍻', _Tone.success, false);
+    if (_onTarget) return _Status('Geradeaus! Prost 🍻', tone: _Tone.success, busy: busy);
     final relative = c.relativeBearing ?? 0;
-    if (relative.abs() > 135) return ('Umdrehen – es liegt hinter dir', _Tone.normal, false);
+    if (relative.abs() > 135) {
+      return _Status('Umdrehen – es liegt hinter dir', tone: _Tone.normal, busy: busy);
+    }
     return relative > 0
-        ? ('Nach rechts drehen  →', _Tone.normal, false)
-        : ('←  Nach links drehen', _Tone.normal, false);
+        ? _Status('Nach rechts drehen  →', tone: _Tone.normal, busy: busy)
+        : _Status('←  Nach links drehen', tone: _Tone.normal, busy: busy);
   }
+}
+
+class _Status {
+  const _Status(this.text, {this.tone = _Tone.muted, this.busy = false, this.onTap});
+
+  final String text;
+  final _Tone tone;
+  final bool busy;
+  final VoidCallback? onTap;
 }
 
 enum _Tone { normal, muted, warning, success }
@@ -231,13 +283,20 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
       child: Row(
         children: [
-          const Text(
-            'SCHLUCKSPECHT',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 3.5,
-              color: AppColors.text,
+          const Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'SCHLUCKSPECHT',
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 3.5,
+                  color: AppColors.text,
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -280,11 +339,12 @@ class _Header extends StatelessWidget {
 }
 
 class _StatusLine extends StatelessWidget {
-  const _StatusLine({required this.text, required this.tone, required this.busy});
+  const _StatusLine({required this.text, required this.tone, required this.busy, this.onTap});
 
   final String text;
   final _Tone tone;
   final bool busy;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -294,8 +354,8 @@ class _StatusLine extends StatelessWidget {
       _Tone.warning => AppColors.gold,
       _Tone.success => AppColors.gold,
     };
-    return SizedBox(
-      height: 24,
+    final line = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 24),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -303,17 +363,28 @@ class _StatusLine extends StatelessWidget {
           Flexible(
             child: Text(
               text,
-              maxLines: 1,
+              maxLines: 2,
+              textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 14,
+                height: 1.25,
                 fontWeight: tone == _Tone.success ? FontWeight.w800 : FontWeight.w600,
                 color: color,
+                decoration: onTap == null ? null : TextDecoration.underline,
+                decorationColor: color.withValues(alpha: 0.5),
               ),
             ),
           ),
         ],
       ),
+    );
+    return Semantics(
+      liveRegion: true,
+      button: onTap != null,
+      child: onTap == null
+          ? line
+          : GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: line),
     );
   }
 }
@@ -327,7 +398,7 @@ class _StatsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final heading = controller.heading?.heading;
-    final bearing = controller.phase == SearchPhase.searching ? null : controller.target?.bearing;
+    final bearing = controller.searchingWithoutTarget ? null : controller.target?.bearing;
     String degrees(double? value) => value == null
         ? '–'
         : '${normalizeDegrees(value.roundToDouble()).round()}° ${cardinal(value)}';

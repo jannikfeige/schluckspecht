@@ -25,35 +25,41 @@ class DistanceDisplay extends StatelessWidget {
           ? 'Entfernung unbekannt'
           : 'Entfernung ${formatted.value} ${formatted.unit}',
       excludeSemantics: true,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
+      // Schon 60 pt groß: Systemschriftgröße nicht noch obendrauf, sonst
+      // drückt die Zahl den Kompass auf kleinen Displays zusammen.
+      child: MediaQuery.withNoTextScaling(child: _distanceRow(formatted)),
+    );
+  }
+
+  Widget _distanceRow(FormattedDistance? formatted) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(
+          formatted?.value ?? '–',
+          style: TextStyle(
+            fontSize: 60,
+            height: 1.05,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -1.5,
+            color: formatted == null ? AppColors.faint : AppColors.text,
+            fontFeatures: tabularFigures,
+          ),
+        ),
+        if (formatted != null) ...[
+          const SizedBox(width: 6),
           Text(
-            formatted?.value ?? '–',
-            style: TextStyle(
-              fontSize: 60,
-              height: 1.05,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -1.5,
-              color: formatted == null ? AppColors.faint : AppColors.text,
-              fontFeatures: tabularFigures,
+            formatted.unit,
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              color: AppColors.muted,
             ),
           ),
-          if (formatted != null) ...[
-            const SizedBox(width: 6),
-            Text(
-              formatted.unit,
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: AppColors.muted,
-              ),
-            ),
-          ],
         ],
-      ),
+      ],
     );
   }
 }

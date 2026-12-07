@@ -20,6 +20,10 @@ Wie der Laden heißt, bleibt geschwärzt, bis du drauftippst.
 - Sucht automatisch neu, sobald es einen näheren Laden geben könnte; Umkreis wächst bis 50 km
 - Daten live aus **OpenStreetMap** (Overpass-API), kein Konto und kein API-Key nötig
 
+> **Tipp:** Beim Standort-Dialog **„Genau“** wählen. Mit „Ungefährer Standort“ kann die Position
+> Kilometer danebenliegen. Die App warnt dann oben und führt per Tippen in die Einstellungen.
+> Der Kompass braucht ab und zu eine Kalibrierung: Handy in einer liegenden 8 schwenken.
+
 ## Installieren
 
 Die fertigen Dateien liegen unter **Releases → „latest“** (und auf dem Branch `builds`).

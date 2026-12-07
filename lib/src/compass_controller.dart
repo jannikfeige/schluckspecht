@@ -47,6 +47,7 @@ class CompassController extends ChangeNotifier {
   List<RankedPlace> _ranked = const [];
   int _selected = 0;
   bool _revealed = false;
+  bool _preciseLocation = true;
 
   bool _started = false;
   bool _paused = false;
@@ -57,6 +58,19 @@ class CompassController extends ChangeNotifier {
   StreamSubscription<GeoPoint>? _positionSub;
   StreamSubscription<HeadingReading>? _headingSub;
   Timer? _positionRetry;
+  Duration _positionRetryDelay = _minRetryDelay;
+  Timer? _searchRecheck;
+
+  /// Wo die letzte Suche gestartet wurde.
+  GeoPoint? _lastSearchPoint;
+
+  static const Duration _minRetryDelay = Duration(seconds: 3);
+  static const Duration _maxRetryDelay = Duration(seconds: 60);
+  static const Duration _refetchThrottle = Duration(seconds: 15);
+  static const Duration _errorRetryDelay = Duration(seconds: 30);
+
+  /// Ab dieser GPS-Ungenauigkeit (Meter) wird gewarnt.
+  static const double coarseAccuracyMeters = 500;
 
   /// `null`, solange die Berechtigung noch geprüft wird.
   LocationStatus? get locationStatus => _locationStatus;
@@ -70,6 +84,17 @@ class CompassController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   List<RankedPlace> get ranked => _ranked;
   bool get revealed => _revealed;
+
+  /// Nur ungefährer Standort erlaubt oder GPS sehr ungenau: Richtung und
+  /// Entfernung können weit daneben liegen.
+  bool get approximateLocation =>
+      !_preciseLocation || (_position?.accuracy ?? 0) > coarseAccuracyMeters;
+
+  /// Suche läuft und es gibt noch nichts anzuzeigen.
+  bool get searchingWithoutTarget => _phase == SearchPhase.searching && target == null;
+
+  /// Läuft gerade eine Suche, obwohl schon ein Ziel angezeigt werden kann?
+  bool get refreshing => _phase == SearchPhase.searching && target != null;
 
   int get targetCount => math.min(_ranked.length, maxTargets);
 
@@ -113,6 +138,7 @@ class CompassController extends ChangeNotifier {
     if (!_started || _paused) return;
     _paused = true;
     _positionRetry?.cancel();
+    _searchRecheck?.cancel();
     _positionSub?.cancel();
     _positionSub = null;
     _headingSub?.cancel();
@@ -122,7 +148,15 @@ class CompassController extends ChangeNotifier {
   /// App ist wieder vorne: Sensoren an, Berechtigung neu prüfen
   /// (vielleicht wurde sie in den Einstellungen geändert).
   Future<void> resume() async {
-    if (!_started || !_paused || _disposed) return;
+    if (!_started || _disposed) return;
+    if (!_paused) {
+      // Nur kurz inaktiv (Schnelleinstellungen, Systemdialog): Wenn der Standort
+      // fehlte, nachsehen, ob er jetzt da ist – ohne erneut zu fragen.
+      if (_locationStatus != null && _locationStatus != LocationStatus.granted) {
+        await _initLocation(request: false);
+      }
+      return;
+    }
     _paused = false;
     _startHeading();
     await _initLocation(request: false);
@@ -132,6 +166,7 @@ class CompassController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _positionRetry?.cancel();
+    _searchRecheck?.cancel();
     _positionSub?.cancel();
     _headingSub?.cancel();
     super.dispose();
@@ -145,6 +180,7 @@ class CompassController extends ChangeNotifier {
     if (category.id == _category.id) return;
     _category = category;
     _generation++;
+    _searchRecheck?.cancel();
     _result = null;
     _ranked = const [];
     _selected = 0;
@@ -192,6 +228,9 @@ class CompassController extends ChangeNotifier {
   Future<void> requestLocation() => _initLocation(request: true);
 
   Future<void> openAppSettings() => locationSource.openAppSettings();
+
+  /// Hilft, vom ungefähren auf den genauen Standort zu wechseln.
+  Future<void> fixApproximateLocation() => locationSource.openAppSettings();
 
   Future<void> openLocationSettings() => locationSource.openLocationSettings();
 
@@ -242,6 +281,14 @@ class CompassController extends ChangeNotifier {
       status = LocationStatus.denied;
     }
     if (_disposed || _paused) return;
+    if (status == LocationStatus.granted) {
+      try {
+        _preciseLocation = await locationSource.isPrecise();
+      } catch (_) {
+        _preciseLocation = true;
+      }
+      if (_disposed || _paused) return;
+    }
     _locationStatus = status;
     _notify();
     if (status == LocationStatus.granted) _startPositions();
@@ -258,15 +305,19 @@ class CompassController extends ChangeNotifier {
   void _onPositionError(Object error) {
     _positionSub?.cancel();
     _positionSub = null;
-    // Kurz warten, dann neu prüfen (z. B. wurden die Ortungsdienste ausgeschaltet).
+    // Warten (jedes Mal doppelt so lange, max. 1 min), dann neu prüfen –
+    // z. B. wurden die Ortungsdienste ausgeschaltet.
     _positionRetry?.cancel();
-    _positionRetry = Timer(const Duration(seconds: 3), () {
+    final delay = _positionRetryDelay;
+    _positionRetryDelay = delay * 2 > _maxRetryDelay ? _maxRetryDelay : delay * 2;
+    _positionRetry = Timer(delay, () {
       if (!_disposed && !_paused) _initLocation(request: false);
     });
   }
 
   void _onPosition(GeoPoint point) {
     _position = point;
+    _positionRetryDelay = _minRetryDelay;
     final declinationPoint = _declinationPoint;
     if (declinationPoint == null ||
         distanceMeters(declinationPoint.lat, declinationPoint.lon, point.lat, point.lon) > 20000) {
@@ -301,41 +352,65 @@ class CompassController extends ChangeNotifier {
     final elapsed = last == null ? null : _now().difference(last);
     final result = _result;
 
-    final bool due;
     if (_phase == SearchPhase.error) {
-      due = elapsed == null || elapsed > const Duration(seconds: 30);
-    } else if (result == null) {
-      due = true;
-    } else {
-      due =
-          needsRefetch(
-            result: result,
-            lat: p.lat,
-            lon: p.lon,
-            nearestDistance: _ranked.isEmpty ? null : _ranked.first.distance,
-          ) &&
-          (elapsed == null || elapsed > const Duration(seconds: 15));
+      // Kein automatisches Dauerfeuer ohne Netz: frühestens nach 30 s, und nur bei Bewegung.
+      if (elapsed == null || elapsed > _errorRetryDelay) unawaited(_search(p));
+      return;
     }
-    if (due) unawaited(_search(p));
+    if (result == null) {
+      unawaited(_search(p));
+      return;
+    }
+    final stale = needsRefetch(
+      result: result,
+      lat: p.lat,
+      lon: p.lon,
+      nearestDistance: _ranked.isEmpty ? null : _ranked.first.distance,
+    );
+    if (!stale) return;
+    final from = _lastSearchPoint;
+    final moved = from == null ? double.infinity : distanceMeters(from.lat, from.lon, p.lat, p.lon);
+    if (elapsed == null || elapsed >= _refetchThrottle || moved > result.radius) {
+      // Weit weg vom letzten Suchort (z. B. alte Position beim Start): sofort.
+      unawaited(_search(p));
+    } else {
+      // Gedrosselt – aber nicht vergessen, sonst bleibt ein falsches Ziel stehen,
+      // wenn man stillsteht und keine neuen GPS-Punkte kommen.
+      _searchRecheck?.cancel();
+      _searchRecheck = Timer(_refetchThrottle - elapsed, () {
+        if (!_disposed && !_paused) _maybeSearch();
+      });
+    }
   }
 
   Future<void> _search(GeoPoint p) async {
+    _searchRecheck?.cancel();
     final generation = ++_generation;
     _phase = SearchPhase.searching;
     _errorMessage = null;
     _lastSearchAt = _now();
+    _lastSearchPoint = p;
     _notify();
     try {
-      final result = await placeSearch.searchNearest(_category, p.lat, p.lon);
+      final result = await placeSearch.searchNearest(
+        _category,
+        p.lat,
+        p.lon,
+        isCancelled: () => _disposed || generation != _generation,
+      );
       if (_disposed || generation != _generation) return;
       _result = result;
       _phase = SearchPhase.done;
       _rerank();
+      // Während der Suche kann sich die Position geändert haben.
+      _maybeSearch();
+    } on SearchCancelled {
+      return;
     } catch (error) {
       if (_disposed || generation != _generation) return;
       _phase = SearchPhase.error;
       _errorMessage = error is OverpassException
-          ? 'Kartendienst gerade nicht erreichbar. Netz an?'
+          ? 'Kein Netz? Kartendienst nicht erreichbar.'
           : 'Suche fehlgeschlagen.';
     }
     _notify();

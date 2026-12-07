@@ -38,7 +38,19 @@ class SearchResult {
 /// Sucht Orte in der Nähe. Als Schnittstelle, damit Tests und Demo-Modus
 /// keine echten Netzwerkanfragen brauchen.
 abstract interface class PlaceSearch {
-  Future<SearchResult> searchNearest(PlaceCategory category, double lat, double lon);
+  /// Sucht die Orte der Kategorie um den Punkt. [isCancelled] wird zwischen den
+  /// Teilschritten gefragt; liefert es `true`, bricht die Suche früh ab.
+  Future<SearchResult> searchNearest(
+    PlaceCategory category,
+    double lat,
+    double lon, {
+    bool Function()? isCancelled,
+  });
+}
+
+/// Die Suche wurde abgebrochen (z. B. Kategorie gewechselt).
+class SearchCancelled implements Exception {
+  const SearchCancelled();
 }
 
 /// Fragt OpenStreetMap-Daten über die Overpass-API ab (kein API-Key nötig).
@@ -46,7 +58,7 @@ class OverpassClient implements PlaceSearch {
   OverpassClient({
     http.Client? client,
     List<Uri>? endpoints,
-    this.timeout = const Duration(seconds: 20),
+    this.timeout = const Duration(seconds: 25),
     this.radii = defaultRadii,
   }) : _client = client ?? http.Client(),
        endpoints = endpoints ?? defaultEndpoints;
@@ -64,6 +76,9 @@ class OverpassClient implements PlaceSearch {
 
   final http.Client _client;
   final List<Uri> endpoints;
+
+  /// Index des Servers, der zuletzt geantwortet hat – dort wird zuerst gefragt.
+  int _preferred = 0;
   final Duration timeout;
   final List<int> radii;
 
@@ -76,7 +91,7 @@ class OverpassClient implements PlaceSearch {
   static String buildQuery(PlaceCategory category, double lat, double lon, int radius) {
     final around = '(around:$radius,${lat.toStringAsFixed(6)},${lon.toStringAsFixed(6)})';
     final statements = category.selectors.map((s) => '  nwr$s$around;').join('\n');
-    return '[out:json][timeout:25];\n(\n$statements\n);\nout center tags;';
+    return '[out:json][timeout:20];\n(\n$statements\n);\nout center tags;';
   }
 
   /// Parst eine Overpass-JSON-Antwort.
@@ -98,35 +113,54 @@ class OverpassClient implements PlaceSearch {
     return places;
   }
 
-  /// Alle Orte der Kategorie im Radius. Probiert die Server der Reihe nach.
-  Future<List<Place>> fetch(PlaceCategory category, double lat, double lon, int radius) async {
+  /// Alle Orte der Kategorie im Radius. Probiert die Server der Reihe nach,
+  /// beginnend mit dem, der zuletzt funktioniert hat.
+  Future<List<Place>> fetch(
+    PlaceCategory category,
+    double lat,
+    double lon,
+    int radius, {
+    bool Function()? isCancelled,
+  }) async {
     final query = buildQuery(category, lat, lon, radius);
     Object? lastError;
-    for (final endpoint in endpoints) {
+    for (var attempt = 0; attempt < endpoints.length; attempt++) {
+      if (isCancelled?.call() ?? false) throw const SearchCancelled();
+      final index = (_preferred + attempt) % endpoints.length;
       try {
         final response = await _client
-            .post(endpoint, headers: _headers, body: {'data': query})
+            .post(endpoints[index], headers: _headers, body: {'data': query})
             .timeout(timeout);
         if (response.statusCode != 200) {
           lastError = 'HTTP ${response.statusCode}';
           continue;
         }
-        return parseResponse(jsonDecode(utf8.decode(response.bodyBytes)));
+        final places = parseResponse(jsonDecode(utf8.decode(response.bodyBytes)));
+        _preferred = index;
+        return places;
       } on TimeoutException {
         lastError = 'Zeitüberschreitung';
       } on http.ClientException catch (e) {
         lastError = e.message;
       } on FormatException catch (e) {
         lastError = e.message;
+      } on Exception catch (e) {
+        // z. B. TLS-Fehler im Hotel-WLAN: nächsten Server probieren.
+        lastError = e;
       }
     }
     throw OverpassException('Kein Kartenserver erreichbar ($lastError)');
   }
 
   @override
-  Future<SearchResult> searchNearest(PlaceCategory category, double lat, double lon) async {
+  Future<SearchResult> searchNearest(
+    PlaceCategory category,
+    double lat,
+    double lon, {
+    bool Function()? isCancelled,
+  }) async {
     for (final radius in radii) {
-      final places = await fetch(category, lat, lon, radius);
+      final places = await fetch(category, lat, lon, radius, isCancelled: isCancelled);
       if (places.isNotEmpty) {
         return SearchResult(places: places, radius: radius, lat: lat, lon: lon);
       }

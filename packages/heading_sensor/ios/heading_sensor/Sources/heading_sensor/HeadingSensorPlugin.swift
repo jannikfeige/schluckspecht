@@ -93,14 +93,19 @@ public class HeadingSensorPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
 
   public func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading)
   {
-    guard let sink = eventSink, newHeading.headingAccuracy >= 0 else { return }
+    guard let sink = eventSink else { return }
     let useTrueNorth = newHeading.trueHeading >= 0
     let heading = useTrueNorth ? newHeading.trueHeading : newHeading.magneticHeading
-    sink([
+    guard heading >= 0 else { return }
+    // Negative Genauigkeit = unkalibriert/gestört: trotzdem senden, damit die App
+    // den Hinweis „Handy in einer 8 schwenken“ zeigen kann.
+    let accuracy = newHeading.headingAccuracy < 0 ? 180.0 : newHeading.headingAccuracy
+    let event: [String: Any] = [
       "heading": heading,
-      "accuracy": newHeading.headingAccuracy,
+      "accuracy": accuracy,
       "trueNorth": useTrueNorth,
-    ])
+    ]
+    sink(event)
   }
 
   public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {

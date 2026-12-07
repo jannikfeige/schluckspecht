@@ -2,11 +2,14 @@ package de.schluckspecht.heading_sensor
 
 import android.content.Context
 import android.hardware.GeomagneticField
+import android.hardware.display.DisplayManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.SystemClock
+import android.view.Display
+import android.view.Surface
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -30,6 +33,7 @@ class HeadingSensorPlugin :
     private var eventChannel: EventChannel? = null
     private var methodChannel: MethodChannel? = null
     private var sensorManager: SensorManager? = null
+    private var display: Display? = null
     private var rotationSensor: Sensor? = null
     private var accelerometer: Sensor? = null
     private var magnetometer: Sensor? = null
@@ -48,6 +52,8 @@ class HeadingSensorPlugin :
         val manager =
             binding.applicationContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         sensorManager = manager
+        display = (binding.applicationContext.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)
+            ?.getDisplay(Display.DEFAULT_DISPLAY)
         rotationSensor = manager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         accelerometer = manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         magnetometer = manager?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
@@ -68,6 +74,7 @@ class HeadingSensorPlugin :
         eventChannel = null
         methodChannel = null
         sensorManager = null
+        display = null
     }
 
     // region EventChannel.StreamHandler
@@ -195,12 +202,34 @@ class HeadingSensorPlugin :
         val now = SystemClock.elapsedRealtime()
         if (now - lastEmitAt < MIN_EMIT_INTERVAL_MS) return
 
-        // rotationMatrix (zeilenweise) bildet Gerätekoordinaten auf Welt (Ost, Nord, oben) ab.
-        // Zeigerichtung = Oberkante (+Y) plus Rückseite (-Z): bleibt stabil, egal ob das
-        // Handy flach liegt oder aufrecht gehalten wird.
-        val east = rotationMatrix[1] - rotationMatrix[2]
-        val north = rotationMatrix[4] - rotationMatrix[5]
-        if (east * east + north * north < 1e-4f) return // zeigt senkrecht nach oben/unten
+        // rotationMatrix (zeilenweise) bildet Gerätekoordinaten auf Welt (Ost, Nord, oben) ab;
+        // Spalte i ist die Geräteachse i in Weltkoordinaten.
+        val r = rotationMatrix
+        // Welche Geräteachse ist auf dem Bildschirm „oben“? (wie remapCoordinateSystem)
+        val (axis, sign) = when (display?.rotation) {
+            Surface.ROTATION_90 -> 0 to -1f
+            Surface.ROTATION_180 -> 1 to -1f
+            Surface.ROTATION_270 -> 0 to 1f
+            else -> 1 to 1f
+        }
+        val upEast = sign * r[axis]
+        val upNorth = sign * r[3 + axis]
+        val upUp = sign * r[6 + axis]
+        // Handy gedanklich auf kürzestem Weg waagerecht legen und dann ablesen, wohin die
+        // Bildschirm-Oberkante zeigt. Flach: Oberkante; aufrecht: Kamera-Rückseite;
+        // seitliches Kippen verfälscht nichts.
+        val lift = 1f + r[8] // 0 = Bildschirm zeigt genau nach unten
+        val east: Float
+        val north: Float
+        if (lift > 0.1f) {
+            val k = upUp / lift
+            east = upEast - k * r[2]
+            north = upNorth - k * r[5]
+        } else {
+            east = upEast
+            north = upNorth
+        }
+        if (east * east + north * north < 1e-4f) return
 
         var heading = Math.toDegrees(atan2(east.toDouble(), north.toDouble()))
         val decl = declination

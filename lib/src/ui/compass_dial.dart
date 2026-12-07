@@ -124,8 +124,26 @@ class _CompassDialState extends State<CompassDial> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: CustomPaint(painter: _DialPainter(_state), child: const SizedBox.expand()),
+    final bearing = widget.bearing;
+    final String label;
+    if (widget.searching) {
+      label = 'Kompass, Ziel wird gesucht';
+    } else if (bearing == null) {
+      label = 'Kompass, kein Ziel';
+    } else {
+      final relative = angleDelta(widget.heading, bearing).round();
+      label = widget.onTarget
+          ? 'Kompass, Ziel liegt geradeaus'
+          : relative.abs() > 135
+          ? 'Kompass, Ziel liegt hinter dir'
+          : 'Kompass, Ziel ${relative.abs()} Grad ${relative > 0 ? 'rechts' : 'links'}';
+    }
+    return Semantics(
+      label: label,
+      image: true,
+      child: RepaintBoundary(
+        child: CustomPaint(painter: _DialPainter(_state), child: const SizedBox.expand()),
+      ),
     );
   }
 }
@@ -150,8 +168,12 @@ class _DialPainter extends CustomPainter {
 
   static final Map<String, TextPainter> _labelCache = {};
 
-  TextPainter _label(String text, Color color, double size) {
+  TextPainter _label(String text, Color color, double rawSize) {
+    // Auf ganze Pixel runden: Die Größe ändert sich beim Layout-Animieren stetig,
+    // sonst wüchse der Cache mit jedem Frame.
+    final size = rawSize.roundToDouble();
     final key = '$text|${color.toARGB32()}|$size';
+    if (_labelCache.length > 96 && !_labelCache.containsKey(key)) _labelCache.clear();
     return _labelCache.putIfAbsent(key, () {
       return TextPainter(
         text: TextSpan(
