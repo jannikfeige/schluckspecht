@@ -1,0 +1,417 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../compass_controller.dart';
+import '../geo.dart';
+import '../services/ranking.dart';
+import '../services/sources.dart';
+import '../theme.dart';
+import 'compass_dial.dart';
+import 'widgets.dart';
+
+/// Der Hauptbildschirm: Kompass, Entfernung, versteckter Name, Werte.
+class CompassScreen extends StatefulWidget {
+  const CompassScreen({super.key, required this.controller});
+
+  final CompassController controller;
+
+  @override
+  State<CompassScreen> createState() => _CompassScreenState();
+}
+
+class _CompassScreenState extends State<CompassScreen> {
+  late final AppLifecycleListener _lifecycle;
+  bool _onTarget = false;
+
+  /// Ab dieser Abweichung gilt man als „auf Kurs“, ab [_offTargetDegrees] nicht mehr.
+  static const double _onTargetDegrees = 10;
+  static const double _offTargetDegrees = 16;
+
+  CompassController get _c => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.addListener(_trackOnTarget);
+    _lifecycle = AppLifecycleListener(onPause: _c.pause, onResume: () => _c.resume());
+    _c.start();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _c.removeListener(_trackOnTarget);
+    super.dispose();
+  }
+
+  /// Merkt sich mit Hysterese, ob das Handy aufs Ziel zeigt, und vibriert beim Treffer.
+  void _trackOnTarget() {
+    final relative = _c.relativeBearing;
+    final target = _c.target;
+    final usable =
+        relative != null &&
+        target != null &&
+        _c.heading != null &&
+        _c.compassAvailable &&
+        _c.phase != SearchPhase.searching;
+    if (!usable) {
+      _onTarget = false;
+      return;
+    }
+    final error = relative.abs();
+    if (!_onTarget && error < _onTargetDegrees) {
+      _onTarget = true;
+      HapticFeedback.mediumImpact();
+    } else if (_onTarget && error > _offTargetDegrees) {
+      _onTarget = false;
+    }
+  }
+
+  Future<void> _chooseCategory() async {
+    final chosen = await showCategorySheet(context, _c.category);
+    if (chosen != null) await _c.setCategory(chosen);
+  }
+
+  Future<void> _openMaps(RankedPlace target) async {
+    final lat = target.place.lat.toStringAsFixed(6);
+    final lon = target.place.lon.toStringAsFixed(6);
+    final uri = defaultTargetPlatform == TargetPlatform.iOS
+        ? Uri.https('maps.apple.com', '/', {'daddr': '$lat,$lon', 'dirflg': 'w'})
+        : Uri.https('www.google.com', '/maps/dir/', {
+            'api': '1',
+            'destination': '$lat,$lon',
+            'travelmode': 'walking',
+          });
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Karten-App ließ sich nicht öffnen.')));
+    }
+  }
+
+  Future<void> _openOsmCopyright() async {
+    try {
+      await launchUrl(
+        Uri.https('www.openstreetmap.org', '/copyright'),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: _c,
+          builder: (context, _) {
+            final granted =
+                _c.locationStatus == LocationStatus.granted || _c.locationStatus == null;
+            return Column(
+              children: [
+                _Header(emoji: _c.category.emoji, label: _c.category.label, onTap: _chooseCategory),
+                Expanded(child: granted ? _buildCompass(context) : PermissionPanel(controller: _c)),
+                _Footer(onTapOsm: _openOsmCopyright),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompass(BuildContext context) {
+    final heading = _c.heading?.heading;
+    final target = _c.target;
+    final searching = _c.phase == SearchPhase.searching;
+    final status = _statusText();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        children: [
+          const SizedBox(height: 4),
+          _StatusLine(text: status.$1, tone: status.$2, busy: status.$3),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragEnd: (details) {
+                final velocity = details.primaryVelocity ?? 0;
+                if (velocity.abs() < 300) return;
+                HapticFeedback.selectionClick();
+                _c.cycleCategory(velocity < 0 ? 1 : -1);
+              },
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final side = math.min(constraints.maxWidth, constraints.maxHeight);
+                  return Center(
+                    child: SizedBox.square(
+                      dimension: math.max(0, side - 8),
+                      child: CompassDial(
+                        heading: _c.compassAvailable ? (heading ?? 0) : 0,
+                        bearing: searching ? null : target?.bearing,
+                        onTarget: _onTarget,
+                        searching: searching,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          DistanceDisplay(distance: searching ? null : target?.distance, unit: _c.unit),
+          const SizedBox(height: 10),
+          RevealCard(controller: _c, onOpenMaps: _openMaps, onChangeCategory: _chooseCategory),
+          const SizedBox(height: 12),
+          _StatsRow(controller: _c, onTarget: _onTarget),
+          const SizedBox(height: 4),
+          _CategorySwitcher(
+            onPrevious: () => _c.cycleCategory(-1),
+            onNext: () => _c.cycleCategory(1),
+            onOpen: _chooseCategory,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Statuszeile: (Text, Ton, läuft gerade etwas).
+  (String, _Tone, bool) _statusText() {
+    final c = _c;
+    if (c.locationStatus == null) return ('Standort wird geprüft …', _Tone.muted, true);
+    if (c.position == null) return ('Suche GPS-Signal …', _Tone.muted, true);
+    if (c.phase == SearchPhase.searching) {
+      return ('Suche nach ${c.category.searchLabel} …', _Tone.muted, true);
+    }
+    if (c.phase == SearchPhase.error) {
+      return (c.errorMessage ?? 'Suche fehlgeschlagen.', _Tone.warning, false);
+    }
+    if (c.nothingFound) {
+      final radius = formatDistance(c.result?.radius.toDouble() ?? 50000, c.unit);
+      return ('Nichts im Umkreis von $radius. Andere Kategorie?', _Tone.warning, false);
+    }
+    if (c.target == null) return ('Gleich geht’s los …', _Tone.muted, true);
+    if (!c.compassAvailable) {
+      return ('Kein Kompass: Nadel zeigt relativ zu Norden', _Tone.warning, false);
+    }
+    if (c.heading == null) return ('Warte auf Kompass …', _Tone.muted, true);
+    if (c.needsCalibration) {
+      return ('Kompass ungenau – Handy in einer 8 schwenken', _Tone.warning, false);
+    }
+    if (_onTarget) return ('Geradeaus! Prost 🍻', _Tone.success, false);
+    final relative = c.relativeBearing ?? 0;
+    if (relative.abs() > 135) return ('Umdrehen – es liegt hinter dir', _Tone.normal, false);
+    return relative > 0
+        ? ('Nach rechts drehen  →', _Tone.normal, false)
+        : ('←  Nach links drehen', _Tone.normal, false);
+  }
+}
+
+enum _Tone { normal, muted, warning, success }
+
+class _Header extends StatelessWidget {
+  const _Header({required this.emoji, required this.label, required this.onTap});
+
+  final String emoji;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
+      child: Row(
+        children: [
+          const Text(
+            'SCHLUCKSPECHT',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 3.5,
+              color: AppColors.text,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Material(
+                color: AppColors.surface,
+                shape: const StadiumBorder(side: BorderSide(color: AppColors.outline)),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 7, 8, 7),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(emoji, style: const TextStyle(fontSize: 15)),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        const Icon(Icons.expand_more, size: 18, color: AppColors.muted),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusLine extends StatelessWidget {
+  const _StatusLine({required this.text, required this.tone, required this.busy});
+
+  final String text;
+  final _Tone tone;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (tone) {
+      _Tone.normal => AppColors.text,
+      _Tone.muted => AppColors.muted,
+      _Tone.warning => AppColors.gold,
+      _Tone.success => AppColors.gold,
+    };
+    return SizedBox(
+      height: 24,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (busy) ...[const PulsingDot(), const SizedBox(width: 8)],
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: tone == _Tone.success ? FontWeight.w800 : FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatsRow extends StatelessWidget {
+  const _StatsRow({required this.controller, required this.onTarget});
+
+  final CompassController controller;
+  final bool onTarget;
+
+  @override
+  Widget build(BuildContext context) {
+    final heading = controller.heading?.heading;
+    final bearing = controller.phase == SearchPhase.searching ? null : controller.target?.bearing;
+    String degrees(double? value) => value == null
+        ? '–'
+        : '${normalizeDegrees(value.roundToDouble()).round()}° ${cardinal(value)}';
+    return Row(
+      children: [
+        Expanded(
+          child: StatTile(
+            label: 'KURS',
+            value: controller.compassAvailable ? degrees(heading) : 'kein',
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: StatTile(label: 'PEILUNG', value: degrees(bearing), highlight: onTarget),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: StatTile(
+            label: 'EINHEIT',
+            value: controller.unit == DistanceUnit.metric ? 'METER' : 'FEET',
+            onTap: () {
+              HapticFeedback.selectionClick();
+              controller.toggleUnit();
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CategorySwitcher extends StatelessWidget {
+  const _CategorySwitcher({required this.onPrevious, required this.onNext, required this.onOpen});
+
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'Vorige Kategorie',
+          onPressed: onPrevious,
+          icon: const Icon(Icons.chevron_left, color: AppColors.muted),
+        ),
+        Expanded(
+          child: TextButton(
+            onPressed: onOpen,
+            style: TextButton.styleFrom(foregroundColor: AppColors.muted),
+            child: const Text(
+              'KATEGORIE WECHSELN',
+              style: TextStyle(fontSize: 11, letterSpacing: 2.2, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Nächste Kategorie',
+          onPressed: onNext,
+          icon: const Icon(Icons.chevron_right, color: AppColors.muted),
+        ),
+      ],
+    );
+  }
+}
+
+class _Footer extends StatelessWidget {
+  const _Footer({required this.onTapOsm});
+
+  final VoidCallback onTapOsm;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: GestureDetector(
+        onTap: onTapOsm,
+        child: const Text(
+          'Kartendaten © OpenStreetMap-Mitwirkende · Trink verantwortungsvoll',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 10, color: AppColors.faint),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,187 @@
+name: Build APK & IPA
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.50.2"
+
+jobs:
+  test:
+    name: Analyse & Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Analyse & Tests
+        run: |
+          set -o pipefail
+          {
+            flutter pub get
+            flutter analyze
+            flutter test
+          } 2>&1 | tee test.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-test
+          path: test.log
+          if-no-files-found: ignore
+
+  android:
+    name: Android-APK
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Release-Schlüssel einrichten (optional)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Kein Release-Schlüssel hinterlegt – APK wird mit Debug-Schlüssel signiert."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/release.jks
+          {
+            echo "storeFile=app/release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          } > android/key.properties
+      - name: APK bauen
+        run: |
+          set -o pipefail
+          flutter build apk --release --build-number=${{ github.run_number }} 2>&1 | tee build-android.log
+          cp build/app/outputs/flutter-apk/app-release.apk Schluckspecht.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Schluckspecht-android
+          path: Schluckspecht.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-android
+          path: build-android.log
+          if-no-files-found: ignore
+
+  ios:
+    name: iOS-IPA (unsigniert)
+    needs: test
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: IPA bauen
+        run: |
+          set -o pipefail
+          xcodebuild -version | tee build-ios.log
+          flutter build ios --release --no-codesign --build-number=${{ github.run_number }} 2>&1 | tee -a build-ios.log
+          rm -rf Payload && mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry Schluckspecht.ipa Payload
+          ls -la Schluckspecht.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Schluckspecht-ios
+          path: Schluckspecht.ipa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-ios
+          path: build-ios.log
+          if-no-files-found: ignore
+
+  publish:
+    name: Builds veröffentlichen
+    needs: [test, android, ios]
+    if: always() && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Status auf Branch „builds“ ablegen
+        env:
+          TEST: ${{ needs.test.result }}
+          ANDROID: ${{ needs.android.result }}
+          IOS: ${{ needs.ios.result }}
+          TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p dist && cd dist
+          {
+            echo "# Schluckspecht – Build #${GITHUB_RUN_NUMBER}"
+            echo
+            echo "- Commit: ${GITHUB_SHA}"
+            echo "- Lauf: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "- Tests: ${TEST}"
+            echo "- Android: ${ANDROID}"
+            echo "- iOS: ${IOS}"
+          } > STATUS.md
+          for f in *.log; do [ -f "$f" ] && tail -n 300 "$f" > "$f.tail" && mv "$f.tail" "$f"; done
+          ls -la
+          git init -q -b builds
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Build #${GITHUB_RUN_NUMBER} von ${GITHUB_SHA::7}: Android ${ANDROID}, iOS ${IOS}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" builds
+      - name: Release veröffentlichen
+        if: needs.android.result == 'success' && needs.ios.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          cd dist
+          NOTES="Build #${GITHUB_RUN_NUMBER} von ${GITHUB_SHA::7}
+
+          - **Schluckspecht.apk** – Android: herunterladen, öffnen, Installation aus unbekannten Quellen erlauben.
+          - **Schluckspecht.ipa** – iPhone: unsigniert, mit Sideloadly / AltStore / SideStore und deiner Apple-ID installieren (siehe README)."
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="$GITHUB_REF_NAME"
+            TITLE="Schluckspecht $GITHUB_REF_NAME"
+          else
+            TAG="latest"
+            TITLE="Schluckspecht (neuester Build #${GITHUB_RUN_NUMBER})"
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          fi
+          gh release create "$TAG" Schluckspecht.apk Schluckspecht.ipa \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest

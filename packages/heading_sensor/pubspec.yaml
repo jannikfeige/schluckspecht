@@ -1,0 +1,26 @@
+name: heading_sensor
+description: "Kompass-Richtung des Geräts (Android: Rotation-Vector-Sensor, iOS: CoreLocation) für Schluckspecht."
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.2
+  flutter: '>=3.3.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: de.schluckspecht.heading_sensor
+        pluginClass: HeadingSensorPlugin
+      ios:
+        pluginClass: HeadingSensorPlugin

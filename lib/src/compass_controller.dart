@@ -1,0 +1,345 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:heading_sensor/heading_sensor.dart';
+
+import 'geo.dart';
+import 'models/category.dart';
+import 'services/overpass.dart';
+import 'services/ranking.dart';
+import 'services/sources.dart';
+
+enum SearchPhase { idle, searching, done, error }
+
+/// Hält den gesamten Zustand der Kompass-Ansicht: Standort, Richtung,
+/// Kategorie, Suchergebnis und Auswahl.
+class CompassController extends ChangeNotifier {
+  CompassController({
+    required this.locationSource,
+    required this.headingSource,
+    required this.placeSearch,
+    required this.settings,
+    DateTime Function()? clock,
+  }) : _now = clock ?? DateTime.now;
+
+  final LocationSource locationSource;
+  final HeadingSource headingSource;
+  final PlaceSearch placeSearch;
+  final SettingsStore settings;
+  final DateTime Function() _now;
+
+  /// Wie viele der nächsten Orte man mit „Nächster“ durchblättern kann.
+  static const int maxTargets = 10;
+
+  /// Ab diesem Fehler (Grad) wird ein Kalibrierungshinweis gezeigt.
+  static const double calibrationThreshold = 30;
+
+  LocationStatus? _locationStatus;
+  GeoPoint? _position;
+  HeadingReading? _heading;
+  bool _compassAvailable = true;
+  PlaceCategory _category = kCategories.first;
+  DistanceUnit _unit = DistanceUnit.metric;
+  SearchPhase _phase = SearchPhase.idle;
+  SearchResult? _result;
+  String? _errorMessage;
+  List<RankedPlace> _ranked = const [];
+  int _selected = 0;
+  bool _revealed = false;
+
+  bool _started = false;
+  bool _paused = false;
+  bool _disposed = false;
+  int _generation = 0;
+  DateTime? _lastSearchAt;
+  GeoPoint? _declinationPoint;
+  StreamSubscription<GeoPoint>? _positionSub;
+  StreamSubscription<HeadingReading>? _headingSub;
+  Timer? _positionRetry;
+
+  /// `null`, solange die Berechtigung noch geprüft wird.
+  LocationStatus? get locationStatus => _locationStatus;
+  GeoPoint? get position => _position;
+  HeadingReading? get heading => _heading;
+  bool get compassAvailable => _compassAvailable;
+  PlaceCategory get category => _category;
+  DistanceUnit get unit => _unit;
+  SearchPhase get phase => _phase;
+  SearchResult? get result => _result;
+  String? get errorMessage => _errorMessage;
+  List<RankedPlace> get ranked => _ranked;
+  bool get revealed => _revealed;
+
+  int get targetCount => math.min(_ranked.length, maxTargets);
+
+  /// Index des angezeigten Ziels (0 = das nächste).
+  int get selectedIndex => targetCount == 0 ? 0 : _selected.clamp(0, targetCount - 1);
+
+  /// Das Ziel, auf das die Nadel zeigt.
+  RankedPlace? get target => targetCount == 0 ? null : _ranked[selectedIndex];
+
+  /// Nichts im größten Suchradius gefunden.
+  bool get nothingFound => _phase == SearchPhase.done && _ranked.isEmpty;
+
+  bool get needsCalibration {
+    final accuracy = _heading?.accuracy;
+    return accuracy != null && accuracy > calibrationThreshold;
+  }
+
+  /// Winkel, um den die Nadel vom oberen Bildschirmrand abweicht
+  /// (positiv = im Uhrzeigersinn). Ohne Kompass bezogen auf Nord.
+  double? get relativeBearing {
+    final t = target;
+    if (t == null) return null;
+    return angleDelta(_heading?.heading ?? 0, t.bearing);
+  }
+
+  // region Lebenszyklus
+
+  Future<void> start() async {
+    if (_started) return;
+    _started = true;
+    _category = categoryById(await settings.loadCategoryId());
+    _unit = await settings.loadUnit() ?? DistanceUnit.metric;
+    if (_disposed) return;
+    _notify();
+    _startHeading();
+    await _initLocation(request: true);
+  }
+
+  /// App geht in den Hintergrund: Sensoren aus, Akku schonen.
+  void pause() {
+    if (!_started || _paused) return;
+    _paused = true;
+    _positionRetry?.cancel();
+    _positionSub?.cancel();
+    _positionSub = null;
+    _headingSub?.cancel();
+    _headingSub = null;
+  }
+
+  /// App ist wieder vorne: Sensoren an, Berechtigung neu prüfen
+  /// (vielleicht wurde sie in den Einstellungen geändert).
+  Future<void> resume() async {
+    if (!_started || !_paused || _disposed) return;
+    _paused = false;
+    _startHeading();
+    await _initLocation(request: false);
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _positionRetry?.cancel();
+    _positionSub?.cancel();
+    _headingSub?.cancel();
+    super.dispose();
+  }
+
+  // endregion
+
+  // region Aktionen
+
+  Future<void> setCategory(PlaceCategory category) async {
+    if (category.id == _category.id) return;
+    _category = category;
+    _generation++;
+    _result = null;
+    _ranked = const [];
+    _selected = 0;
+    _revealed = false;
+    _phase = SearchPhase.idle;
+    _errorMessage = null;
+    _notify();
+    unawaited(settings.saveCategoryId(category.id));
+    final p = _position;
+    if (p != null) await _search(p);
+  }
+
+  Future<void> cycleCategory(int direction) {
+    final index = kCategories.indexWhere((c) => c.id == _category.id);
+    final next = (index + direction) % kCategories.length;
+    return setCategory(kCategories[next]);
+  }
+
+  void toggleUnit() {
+    _unit = _unit == DistanceUnit.metric ? DistanceUnit.imperial : DistanceUnit.metric;
+    unawaited(settings.saveUnit(_unit));
+    _notify();
+  }
+
+  void reveal() {
+    if (_revealed) return;
+    _revealed = true;
+    _notify();
+  }
+
+  void hide() {
+    if (!_revealed) return;
+    _revealed = false;
+    _notify();
+  }
+
+  /// Springt zum nächstweiter entfernten Ziel (und am Ende wieder zum nächsten).
+  void nextTarget() {
+    if (targetCount < 2) return;
+    _selected = (selectedIndex + 1) % targetCount;
+    _notify();
+  }
+
+  /// Standort-Berechtigung (erneut) anfragen.
+  Future<void> requestLocation() => _initLocation(request: true);
+
+  Future<void> openAppSettings() => locationSource.openAppSettings();
+
+  Future<void> openLocationSettings() => locationSource.openLocationSettings();
+
+  /// Erneut suchen, z. B. nach einem Netzwerkfehler.
+  Future<void> retry() async {
+    if (_locationStatus != LocationStatus.granted) {
+      await _initLocation(request: true);
+      return;
+    }
+    final p = _position;
+    if (p != null) await _search(p);
+  }
+
+  // endregion
+
+  // region Interna
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  void _startHeading() {
+    _headingSub?.cancel();
+    _headingSub = headingSource.readings().listen(
+      (reading) {
+        _heading = reading;
+        _compassAvailable = true;
+        _notify();
+      },
+      onError: (Object _) {
+        _compassAvailable = false;
+        _notify();
+      },
+    );
+    headingSource.isAvailable().then((available) {
+      if (!available && !_disposed) {
+        _compassAvailable = false;
+        _notify();
+      }
+    }, onError: (Object _) {});
+  }
+
+  Future<void> _initLocation({required bool request}) async {
+    LocationStatus status;
+    try {
+      status = await locationSource.checkPermission(request: request);
+    } catch (_) {
+      status = LocationStatus.denied;
+    }
+    if (_disposed || _paused) return;
+    _locationStatus = status;
+    _notify();
+    if (status == LocationStatus.granted) _startPositions();
+  }
+
+  void _startPositions() {
+    if (_positionSub != null) return;
+    _positionSub = locationSource.positions().listen(_onPosition, onError: _onPositionError);
+    locationSource.lastKnown().then((last) {
+      if (last != null && _position == null && !_disposed) _onPosition(last);
+    }, onError: (Object _) {});
+  }
+
+  void _onPositionError(Object error) {
+    _positionSub?.cancel();
+    _positionSub = null;
+    // Kurz warten, dann neu prüfen (z. B. wurden die Ortungsdienste ausgeschaltet).
+    _positionRetry?.cancel();
+    _positionRetry = Timer(const Duration(seconds: 3), () {
+      if (!_disposed && !_paused) _initLocation(request: false);
+    });
+  }
+
+  void _onPosition(GeoPoint point) {
+    _position = point;
+    final declinationPoint = _declinationPoint;
+    if (declinationPoint == null ||
+        distanceMeters(declinationPoint.lat, declinationPoint.lon, point.lat, point.lon) > 20000) {
+      _declinationPoint = point;
+      headingSource.updateLocation(point).catchError((Object _) {});
+    }
+    _rerank();
+    _maybeSearch();
+    _notify();
+  }
+
+  void _rerank() {
+    final result = _result;
+    final p = _position;
+    if (result == null || p == null) {
+      _ranked = const [];
+      return;
+    }
+    final previousId = _selected == 0 ? null : target?.place.id;
+    _ranked = rankPlaces(result.places, p.lat, p.lon);
+    if (previousId != null) {
+      // Ein bewusst gewähltes Ziel behalten, auch wenn sich die Reihenfolge ändert.
+      final index = _ranked.indexWhere((r) => r.place.id == previousId);
+      _selected = index >= 0 && index < maxTargets ? index : 0;
+    }
+  }
+
+  void _maybeSearch() {
+    final p = _position;
+    if (p == null || _phase == SearchPhase.searching) return;
+    final last = _lastSearchAt;
+    final elapsed = last == null ? null : _now().difference(last);
+    final result = _result;
+
+    final bool due;
+    if (_phase == SearchPhase.error) {
+      due = elapsed == null || elapsed > const Duration(seconds: 30);
+    } else if (result == null) {
+      due = true;
+    } else {
+      due =
+          needsRefetch(
+            result: result,
+            lat: p.lat,
+            lon: p.lon,
+            nearestDistance: _ranked.isEmpty ? null : _ranked.first.distance,
+          ) &&
+          (elapsed == null || elapsed > const Duration(seconds: 15));
+    }
+    if (due) unawaited(_search(p));
+  }
+
+  Future<void> _search(GeoPoint p) async {
+    final generation = ++_generation;
+    _phase = SearchPhase.searching;
+    _errorMessage = null;
+    _lastSearchAt = _now();
+    _notify();
+    try {
+      final result = await placeSearch.searchNearest(_category, p.lat, p.lon);
+      if (_disposed || generation != _generation) return;
+      _result = result;
+      _phase = SearchPhase.done;
+      _rerank();
+    } catch (error) {
+      if (_disposed || generation != _generation) return;
+      _phase = SearchPhase.error;
+      _errorMessage = error is OverpassException
+          ? 'Kartendienst gerade nicht erreichbar. Netz an?'
+          : 'Suche fehlgeschlagen.';
+    }
+    _notify();
+  }
+
+  // endregion
+}
