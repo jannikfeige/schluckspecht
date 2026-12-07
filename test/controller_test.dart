@@ -332,6 +332,91 @@ void main() {
     c.dispose();
   });
 
+  group('gespeichertes Ergebnis', () {
+    Future<(CompassController, FakePlaceSearch, Completer<SearchResult>)> restart(
+      MemorySettingsStore settings, {
+      required DateTime now,
+      double lat = 0,
+    }) async {
+      final location = FakeLocationSource();
+      final pending = Completer<SearchResult>();
+      final search = FakePlaceSearch((c, la, lo) => pending.future);
+      final c = buildController(
+        location: location,
+        search: search,
+        settings: settings,
+        clock: () => now,
+      );
+      await c.start();
+      location.emit(lat, 0);
+      await settle();
+      return (c, search, pending);
+    }
+
+    test(
+      'wird gespeichert und beim nächsten Start sofort gezeigt, frisch gesucht wird trotzdem',
+      () async {
+        final settings = MemorySettingsStore();
+        final now = DateTime(2026, 12, 7, 22);
+        final location = FakeLocationSource();
+        final first = buildController(location: location, settings: settings, clock: () => now);
+        await first.start();
+        location.emit(0, 0);
+        await settle();
+        expect(settings.lastSearch, isNotNull);
+        first.dispose();
+
+        final (c, search, pending) = await restart(
+          settings,
+          now: now.add(const Duration(hours: 2)),
+        );
+        expect(c.target!.place.id, 'a', reason: 'sofort aus dem Speicher');
+        expect(c.refreshing, isTrue);
+        expect(search.calls, hasLength(1), reason: 'trotzdem frisch suchen');
+        pending.complete(resultOf([placeAt('neu', 0, 50)]));
+        await settle();
+        expect(c.target!.place.id, 'neu');
+        c.dispose();
+      },
+    );
+
+    test('nicht benutzt: zu alt, woanders oder andere Kategorie', () async {
+      final now = DateTime(2026, 12, 7, 22);
+      Future<MemorySettingsStore> saved() async {
+        final settings = MemorySettingsStore();
+        final location = FakeLocationSource();
+        final c = buildController(location: location, settings: settings, clock: () => now);
+        await c.start();
+        location.emit(0, 0);
+        await settle();
+        c.dispose();
+        return settings;
+      }
+
+      final (old, _, _) = await restart(await saved(), now: now.add(const Duration(hours: 13)));
+      expect(old.target, isNull);
+      old.dispose();
+
+      final (far, _, _) = await restart(await saved(), now: now, lat: 2000 / 111195);
+      expect(far.target, isNull, reason: '2 km weg bei 1,5 km Radius');
+      far.dispose();
+
+      final other = await saved();
+      other.categoryId = 'bar';
+      final (bar, _, _) = await restart(other, now: now);
+      expect(bar.target, isNull);
+      bar.dispose();
+    });
+
+    test('kaputter Speicher stört nicht', () async {
+      final settings = MemorySettingsStore()..lastSearch = '{kaputt';
+      final (c, search, _) = await restart(settings, now: DateTime(2026, 12, 7));
+      expect(c.target, isNull);
+      expect(search.calls, hasLength(1));
+      c.dispose();
+    });
+  });
+
   test('Standort abgelehnt → Status, erneute Anfrage', () async {
     final location = FakeLocationSource(
       status: LocationStatus.denied,

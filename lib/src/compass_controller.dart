@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -64,6 +65,13 @@ class CompassController extends ChangeNotifier {
   /// Wo die letzte Suche gestartet wurde.
   GeoPoint? _lastSearchPoint;
 
+  /// Gespeichertes Ergebnis vom letzten Mal: wird beim Start sofort gezeigt,
+  /// während im Hintergrund frisch gesucht wird.
+  ({String categoryId, DateTime at, SearchResult result})? _cached;
+
+  /// So alt darf das gespeicherte Ergebnis höchstens sein.
+  static const Duration maxCacheAge = Duration(hours: 12);
+
   static const Duration _minRetryDelay = Duration(seconds: 3);
   static const Duration _maxRetryDelay = Duration(seconds: 60);
   static const Duration _refetchThrottle = Duration(seconds: 15);
@@ -127,6 +135,7 @@ class CompassController extends ChangeNotifier {
     _started = true;
     _category = categoryById(await settings.loadCategoryId());
     _unit = await settings.loadUnit() ?? DistanceUnit.metric;
+    _cached = await _loadCache();
     if (_disposed) return;
     _notify();
     _startHeading();
@@ -325,8 +334,55 @@ class CompassController extends ChangeNotifier {
       headingSource.updateLocation(point).catchError((Object _) {});
     }
     _rerank();
-    _maybeSearch();
+    if (!_useCache(point)) _maybeSearch();
     _notify();
+  }
+
+  Future<({String categoryId, DateTime at, SearchResult result})?> _loadCache() async {
+    try {
+      final text = await settings.loadLastSearch();
+      if (text == null) return null;
+      final json = jsonDecode(text);
+      if (json is! Map) return null;
+      final result = SearchResult.fromJson(json['result']);
+      final categoryId = json['category'];
+      final at = json['at'];
+      if (result == null || categoryId is! String || at is! int) return null;
+      return (categoryId: categoryId, at: DateTime.fromMillisecondsSinceEpoch(at), result: result);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Zeigt beim ersten Fix das gespeicherte Ergebnis, wenn es passt, und sucht
+  /// trotzdem frisch (die Nadel steht dann schon, während geladen wird).
+  bool _useCache(GeoPoint p) {
+    final cached = _cached;
+    if (cached == null || _result != null || _phase == SearchPhase.searching) return false;
+    _cached = null; // nur einmal pro Start
+    final age = _now().difference(cached.at);
+    final r = cached.result;
+    if (cached.categoryId != _category.id ||
+        age > maxCacheAge ||
+        age.isNegative ||
+        r.places.isEmpty ||
+        distanceMeters(r.lat, r.lon, p.lat, p.lon) > r.radius * 0.5) {
+      return false;
+    }
+    _result = r;
+    _phase = SearchPhase.done;
+    _rerank();
+    unawaited(_search(p));
+    return true;
+  }
+
+  void _saveCache(SearchResult result) {
+    final text = jsonEncode({
+      'category': _category.id,
+      'at': _now().millisecondsSinceEpoch,
+      'result': result.toJson(),
+    });
+    settings.saveLastSearch(text).catchError((Object _) {});
   }
 
   void _rerank() {
@@ -402,6 +458,7 @@ class CompassController extends ChangeNotifier {
       _result = result;
       _phase = SearchPhase.done;
       _rerank();
+      if (result.places.isNotEmpty) _saveCache(result);
       // Während der Suche kann sich die Position geändert haben.
       _maybeSearch();
     } on SearchCancelled {

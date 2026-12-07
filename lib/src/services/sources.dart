@@ -62,6 +62,10 @@ abstract interface class SettingsStore {
   Future<void> saveCategoryId(String id);
   Future<DistanceUnit?> loadUnit();
   Future<void> saveUnit(DistanceUnit unit);
+
+  /// Letztes Suchergebnis als JSON-Text, damit die App beim Öffnen sofort etwas zeigt.
+  Future<String?> loadLastSearch();
+  Future<void> saveLastSearch(String json);
 }
 
 /// Standort über das geolocator-Plugin.
@@ -74,7 +78,7 @@ class GeolocatorLocationSource implements LocationSource {
   bool _useLocationManager = false;
 
   /// Ältere „letzte bekannte“ Positionen werden ignoriert.
-  static const Duration maxLastKnownAge = Duration(minutes: 10);
+  static const Duration maxLastKnownAge = Duration(minutes: 30);
 
   static bool get _isAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   static bool get _isApple =>
@@ -212,6 +216,23 @@ class PrefsSettingsStore implements SettingsStore {
 
   static const _categoryKey = 'category';
   static const _unitKey = 'unit';
+  static const _lastSearchKey = 'lastSearch';
+
+  @override
+  Future<String?> loadLastSearch() async {
+    try {
+      return await _prefs.getString(_lastSearchKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> saveLastSearch(String json) async {
+    try {
+      await _prefs.setString(_lastSearchKey, json);
+    } catch (_) {}
+  }
 
   @override
   Future<String?> loadCategoryId() async {
@@ -265,4 +286,12 @@ class MemorySettingsStore implements SettingsStore {
 
   @override
   Future<void> saveUnit(DistanceUnit value) async => unit = value;
+
+  String? lastSearch;
+
+  @override
+  Future<String?> loadLastSearch() async => lastSearch;
+
+  @override
+  Future<void> saveLastSearch(String json) async => lastSearch = json;
 }

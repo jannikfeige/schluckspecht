@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -19,9 +20,12 @@ void main() {
     test('enthält alle Selektoren mit Umkreis und JSON-Ausgabe', () {
       final q = OverpassClient.buildQuery(kiosk, 52.52, 13.405, 1500);
       expect(q, startsWith('[out:json]'));
-      expect(q, contains('nwr["shop"="kiosk"](around:1500,52.520000,13.405000);'));
-      expect(q, contains('nwr["shop"="convenience"](around:1500,52.520000,13.405000);'));
-      expect(q, contains('out center tags;'));
+      // Gleicher Schlüssel → ein Umkreis mit regulärem Ausdruck statt zwei.
+      expect(q, contains('nwr["shop"~"^(kiosk|convenience)\$"](around:1500,52.520000,13.405000);'));
+      expect('around:'.allMatches(q), hasLength(1));
+      expect(q, contains('out center tags qt;'));
+      final fuel = OverpassClient.buildQuery(categoryById('fuel'), 1, 2, 300);
+      expect(fuel, contains('nwr["amenity"="fuel"](around:300,1.000000,2.000000);'));
     });
 
     test('jede Kategorie hat mindestens einen gültigen Selektor', () {
@@ -88,7 +92,7 @@ void main() {
       final client = MockClient((request) async {
         hits.add(request.url.host);
         expect(request.method, 'POST');
-        expect(request.bodyFields['data'], contains('nwr["shop"="kiosk"]'));
+        expect(request.bodyFields['data'], contains('nwr["shop"~"^(kiosk|convenience)\$"]'));
         if (request.url.host == 'a.test') return http.Response('busy', 429);
         if (request.url.host == 'b.test') throw http.ClientException('offline');
         return http.Response.bytes(
@@ -144,6 +148,43 @@ void main() {
       );
       expect(await overpass.fetch(kiosk, 1, 2, 1500), isEmpty);
       expect(calls, 2);
+    });
+  });
+
+  group('gestaffelt parallel', () {
+    test('langsamer Server: nach hedgeDelay fragt der nächste, schnellster gewinnt', () async {
+      final hits = <String>[];
+      final slow = Completer<http.Response>();
+      final overpass = OverpassClient(
+        hedgeDelay: const Duration(milliseconds: 30),
+        client: MockClient((request) {
+          hits.add(request.url.host);
+          if (request.url.host == 'slow.test') return slow.future;
+          return Future.value(http.Response(jsonEncode(_response([])), 200));
+        }),
+        endpoints: [Uri.parse('https://slow.test/api'), Uri.parse('https://fast.test/api')],
+      );
+      final watch = Stopwatch()..start();
+      expect(await overpass.fetch(kiosk, 1, 2, 1500), isEmpty);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(hits, ['slow.test', 'fast.test']);
+      slow.complete(http.Response('zu spät', 200));
+
+      // Beim nächsten Mal kommt der schnelle zuerst dran.
+      hits.clear();
+      await overpass.fetch(kiosk, 1, 2, 1500);
+      expect(hits, ['fast.test']);
+    });
+
+    test('Abbruch vor dem Start → SearchCancelled', () async {
+      final overpass = OverpassClient(
+        client: MockClient((_) async => http.Response(jsonEncode(_response([])), 200)),
+        endpoints: [Uri.parse('https://a.test/api')],
+      );
+      await expectLater(
+        overpass.fetch(kiosk, 1, 2, 1500, isCancelled: () => true),
+        throwsA(isA<SearchCancelled>()),
+      );
     });
   });
 
