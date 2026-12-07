@@ -42,7 +42,7 @@ const List<PlaceCategory> kCategories = [
     emoji: '🧭',
     label: 'Hauptsache Promille',
     shortLabel: 'Promille',
-    description: 'Spirituosen, Getränkemarkt, Wein, Späti & Kiosk',
+    description: 'Alles, was Promille hat',
     searchLabel: 'allem mit Promille',
     selectors: [_alcohol, _beverages, _wine, _kiosk, _convenience],
   ),

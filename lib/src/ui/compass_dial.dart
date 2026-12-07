@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../geo.dart';
 import '../theme.dart';
 
-/// Die Kompassrose mit Zielnadel.
+/// Die Kompassrose mit Zielnadel, im Stil der iOS-Kompass-App.
 ///
 /// [heading] ist die Richtung, in die das Handy zeigt; [bearing] die Peilung
 /// zum Ziel (beides Grad ab Nord). Beide Werte werden weich nachgeführt, damit
@@ -25,10 +25,10 @@ class CompassDial extends StatefulWidget {
   /// `null` = kein Ziel (Nadel ausgeblendet).
   final double? bearing;
 
-  /// Handy zeigt aufs Ziel: alles leuchtet gold.
+  /// Handy zeigt aufs Ziel: Nadel und Bogen werden grün.
   final bool onTarget;
 
-  /// Suche läuft: Nadel kreist.
+  /// Suche läuft: Kreisel in der Mitte statt Nadel.
   final bool searching;
 
   @override
@@ -50,7 +50,7 @@ class _CompassDialState extends State<CompassDial> with SingleTickerProviderStat
       ..heading = widget.heading
       ..bearing = widget.bearing ?? 0
       ..needle = widget.bearing == null ? 0 : angleDelta(widget.heading, widget.bearing!)
-      ..needleOpacity = widget.bearing == null ? 0 : 1
+      ..needleOpacity = widget.bearing == null || widget.searching ? 0 : 1
       ..glow = widget.onTarget ? 1 : 0;
     _ticker = createTicker(_onTick);
     _ensureTicking();
@@ -61,6 +61,7 @@ class _CompassDialState extends State<CompassDial> with SingleTickerProviderStat
     super.didUpdateWidget(oldWidget);
     if (oldWidget.bearing == null && widget.bearing != null) {
       _state.bearing = widget.bearing!;
+      _state.needle = angleDelta(_state.heading, widget.bearing!);
     }
     _ensureTicking();
   }
@@ -84,29 +85,22 @@ class _CompassDialState extends State<CompassDial> with SingleTickerProviderStat
 
     final targetBearing = widget.bearing;
     var bearingDelta = 0.0;
+    var needleDelta = 0.0;
     if (targetBearing != null) {
       bearingDelta = angleDelta(_state.bearing, targetBearing);
       _state.bearing = normalizeDegrees(_state.bearing + bearingDelta * k);
-    }
-
-    // Nadelwinkel relativ zum Bildschirm: beim Suchen kreisen, sonst aufs Ziel.
-    var needleDelta = 0.0;
-    if (widget.searching) {
-      _state.needle = normalizeDegrees(_state.needle + 240 * dt);
-    } else if (targetBearing != null) {
+      // Nadelwinkel relativ zum Bildschirm.
       needleDelta = angleDelta(_state.needle, angleDelta(_state.heading, _state.bearing));
       _state.needle = normalizeDegrees(_state.needle + needleDelta * math.min(1, k * 1.6));
     }
 
-    final wantOpacity = targetBearing == null && !widget.searching ? 0.0 : 1.0;
+    final wantOpacity = targetBearing == null || widget.searching ? 0.0 : 1.0;
     _state.needleOpacity += (wantOpacity - _state.needleOpacity) * k;
     final wantGlow = widget.onTarget ? 1.0 : 0.0;
     _state.glow += (wantGlow - _state.glow) * k * 0.8;
-    _state.searching = widget.searching;
     _state.notify();
 
     final settled =
-        !widget.searching &&
         headingDelta.abs() < 0.05 &&
         bearingDelta.abs() < 0.05 &&
         needleDelta.abs() < 0.05 &&
@@ -138,11 +132,29 @@ class _CompassDialState extends State<CompassDial> with SingleTickerProviderStat
           ? 'Kompass, Ziel liegt hinter dir'
           : 'Kompass, Ziel ${relative.abs()} Grad ${relative > 0 ? 'rechts' : 'links'}';
     }
+    final colors = _DialColors(
+      label: AppColors.resolve(AppColors.label, context),
+      secondary: AppColors.resolve(AppColors.secondaryLabel, context),
+      tertiary: AppColors.resolve(AppColors.tertiaryLabel, context),
+      accent: AppColors.resolve(AppColors.accent, context),
+      onTarget: AppColors.resolve(AppColors.onTarget, context),
+      north: AppColors.resolve(AppColors.north, context),
+      background: AppColors.resolve(AppColors.background, context),
+    );
     return Semantics(
       label: label,
       image: true,
-      child: RepaintBoundary(
-        child: CustomPaint(painter: _DialPainter(_state), child: const SizedBox.expand()),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          RepaintBoundary(
+            child: CustomPaint(
+              painter: _DialPainter(_state, colors),
+              child: const SizedBox.expand(),
+            ),
+          ),
+          if (widget.searching) const Center(child: CupertinoActivityIndicator(radius: 14)),
+        ],
       ),
     );
   }
@@ -156,24 +168,59 @@ class _DialState extends ChangeNotifier {
   double needle = 0;
   double needleOpacity = 0;
   double glow = 0;
-  bool searching = false;
 
   void notify() => notifyListeners();
 }
 
+@immutable
+class _DialColors {
+  const _DialColors({
+    required this.label,
+    required this.secondary,
+    required this.tertiary,
+    required this.accent,
+    required this.onTarget,
+    required this.north,
+    required this.background,
+  });
+
+  final Color label;
+  final Color secondary;
+  final Color tertiary;
+  final Color accent;
+  final Color onTarget;
+  final Color north;
+  final Color background;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _DialColors &&
+      other.label == label &&
+      other.secondary == secondary &&
+      other.tertiary == tertiary &&
+      other.accent == accent &&
+      other.onTarget == onTarget &&
+      other.north == north &&
+      other.background == background;
+
+  @override
+  int get hashCode => Object.hash(label, secondary, tertiary, accent, onTarget, north, background);
+}
+
 class _DialPainter extends CustomPainter {
-  _DialPainter(this.state) : super(repaint: state);
+  _DialPainter(this.state, this.colors) : super(repaint: state);
 
   final _DialState state;
+  final _DialColors colors;
 
   static final Map<String, TextPainter> _labelCache = {};
 
-  TextPainter _label(String text, Color color, double rawSize) {
+  TextPainter _label(String text, Color color, double rawSize, FontWeight weight) {
     // Auf ganze Pixel runden: Die Größe ändert sich beim Layout-Animieren stetig,
     // sonst wüchse der Cache mit jedem Frame.
     final size = rawSize.roundToDouble();
-    final key = '$text|${color.toARGB32()}|$size';
-    if (_labelCache.length > 96 && !_labelCache.containsKey(key)) _labelCache.clear();
+    final key = '$text|${color.toARGB32()}|$size|${weight.value}';
+    if (_labelCache.length > 160 && !_labelCache.containsKey(key)) _labelCache.clear();
     return _labelCache.putIfAbsent(key, () {
       return TextPainter(
         text: TextSpan(
@@ -181,8 +228,8 @@ class _DialPainter extends CustomPainter {
           style: TextStyle(
             color: color,
             fontSize: size,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.5,
+            fontWeight: weight,
+            fontFeatures: tabularFigures,
           ),
         ),
         textDirection: TextDirection.ltr,
@@ -190,46 +237,40 @@ class _DialPainter extends CustomPainter {
     });
   }
 
+  /// Richtung zum Winkel [deg] (0 = oben, im Uhrzeigersinn).
+  static Offset _dir(double deg) {
+    final a = toRadians(deg);
+    return Offset(math.sin(a), -math.cos(a));
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final side = math.min(size.width, size.height);
     final center = size.center(Offset.zero);
-    final radius = side / 2 - 10;
-    if (radius <= 20) return;
+    final radius = side / 2 - 2;
+    if (radius <= 30) return;
 
-    final ringColor = Color.lerp(AppColors.accent, AppColors.gold, state.glow)!;
+    final tickOuter = radius * 0.82;
+    final tickLength = radius * 0.085;
+    final tickMid = tickOuter - tickLength / 2;
+    final targetColor = Color.lerp(colors.accent, colors.onTarget, state.glow)!;
 
-    // Hintergrundscheibe
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            Color.lerp(const Color(0xFF1A1A20), const Color(0xFF2A2210), state.glow)!,
-            const Color(0xFF0C0C0F),
-          ],
-        ).createShader(Rect.fromCircle(center: center, radius: radius)),
-    );
-
-    // Leuchtender Außenring
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 6
-        ..color = ringColor.withValues(alpha: 0.18 + 0.25 * state.glow)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-    );
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..color = ringColor,
-    );
+    // Bogen von der Blickrichtung bis zum Ziel – wie beim Kurs-Merken in Apples Kompass.
+    if (state.needleOpacity > 0.01) {
+      final sweep = toRadians(state.needle);
+      if (sweep.abs() > 0.001) {
+        canvas.drawArc(
+          Rect.fromCircle(center: center, radius: tickMid),
+          -math.pi / 2,
+          sweep,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = tickLength
+            ..color = targetColor.withValues(alpha: 0.45 * state.needleOpacity),
+        );
+      }
+    }
 
     // Drehende Skala: Norden der Skala zeigt immer nach geografisch Nord.
     canvas.save();
@@ -237,75 +278,84 @@ class _DialPainter extends CustomPainter {
     canvas.rotate(-toRadians(state.heading));
 
     final minorTick = Paint()
-      ..color = AppColors.faint
-      ..strokeWidth = 1.2
-      ..strokeCap = StrokeCap.round;
+      ..color = colors.tertiary
+      ..strokeWidth = math.max(1, radius * 0.006);
     final majorTick = Paint()
-      ..color = AppColors.muted
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-    for (var deg = 0; deg < 360; deg += 5) {
+      ..color = colors.label
+      ..strokeWidth = math.max(2, radius * 0.013);
+    for (var deg = 0; deg < 360; deg += 2) {
       final major = deg % 30 == 0;
-      final length = major ? radius * 0.085 : radius * 0.045;
-      final a = toRadians(deg.toDouble());
-      final outer = radius - 9;
-      final dir = Offset(math.sin(a), -math.cos(a));
-      canvas.drawLine(dir * outer, dir * (outer - length), major ? majorTick : minorTick);
+      final dir = _dir(deg.toDouble());
+      canvas.drawLine(
+        dir * tickOuter,
+        dir * (tickOuter - tickLength),
+        major ? majorTick : minorTick,
+      );
     }
 
-    final labelSize = (radius * 0.12).clamp(11.0, 22.0);
-    const cardinals = {'N': 0, 'O': 90, 'S': 180, 'W': 270};
-    cardinals.forEach((text, deg) {
-      final painter = _label(text, text == 'N' ? AppColors.accent : AppColors.text, labelSize);
-      canvas.save();
-      canvas.rotate(toRadians(deg.toDouble()));
-      painter.paint(canvas, Offset(-painter.width / 2, -(radius - 13 - radius * 0.085)));
-      canvas.restore();
-    });
+    // Rotes Dreieck außen über Nord.
+    final northMark = Path()
+      ..moveTo(0, -(radius * 0.885))
+      ..lineTo(-radius * 0.035, -(radius * 0.84))
+      ..lineTo(radius * 0.035, -(radius * 0.84))
+      ..close();
+    canvas.drawPath(northMark, Paint()..color = colors.north);
     canvas.restore();
 
-    // Feste Markierung oben: hier zeigt das Handy hin.
-    final lubber = Path()
-      ..moveTo(center.dx, center.dy - radius + 16)
-      ..lineTo(center.dx - 7, center.dy - radius - 2)
-      ..lineTo(center.dx + 7, center.dy - radius - 2)
-      ..close();
-    canvas.drawPath(lubber, Paint()..color = AppColors.text);
-
-    // Zielnadel
-    if (state.needleOpacity > 0.01) {
-      _paintNeedle(
-        canvas,
-        center,
-        radius,
-        toRadians(state.needle),
-        state.needleOpacity,
-        state.glow,
+    // Gradzahlen außen, Himmelsrichtungen innen – aufrecht wie bei Apple, damit lesbar.
+    final numberSize = (radius * 0.072).clamp(9.0, 16.0);
+    for (var deg = 0; deg < 360; deg += 30) {
+      final painter = _label('$deg', colors.secondary, numberSize, FontWeight.w400);
+      final at = center + _dir(deg - state.heading) * (radius * 0.885 + painter.height * 0.45);
+      painter.paint(canvas, at - Offset(painter.width / 2, painter.height / 2));
+    }
+    final cardinalSize = (radius * 0.14).clamp(12.0, 30.0);
+    const cardinals = {'N': 0, 'O': 90, 'S': 180, 'W': 270};
+    cardinals.forEach((text, deg) {
+      final painter = _label(
+        text,
+        text == 'N' ? colors.north : colors.label,
+        cardinalSize,
+        FontWeight.w500,
       );
+      final r = tickOuter - tickLength - radius * 0.05 - painter.height / 2;
+      final at = center + _dir(deg - state.heading) * r;
+      painter.paint(canvas, at - Offset(painter.width / 2, painter.height / 2));
+    });
 
-      // Zielpunkt auf dem Ring
-      if (!state.searching) {
-        final a = toRadians(angleDelta(state.heading, state.bearing));
-        final dir = Offset(math.sin(a), -math.cos(a));
-        canvas.drawCircle(
-          center + dir * (radius - 1),
-          5,
-          Paint()..color = ringColor.withValues(alpha: state.needleOpacity),
-        );
-      }
+    // Feste Linie oben: hier zeigt das Handy hin.
+    canvas.drawLine(
+      center + const Offset(0, -1) * (tickOuter - tickLength * 1.6),
+      center + const Offset(0, -1) * (tickOuter + radius * 0.05),
+      Paint()
+        // Auf Kurs übernimmt der grüne Zielpunkt die Stelle der Linie.
+        ..color = colors.label.withValues(alpha: 1 - 0.85 * state.glow * state.needleOpacity)
+        ..strokeWidth = math.max(3, radius * 0.02)
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Zielnadel und Zielpunkt auf dem Ring.
+    if (state.needleOpacity > 0.01) {
+      final opacity = state.needleOpacity;
+      _paintNeedle(canvas, center, radius, toRadians(state.needle), targetColor, opacity);
+      canvas.drawCircle(
+        center + _dir(state.needle) * tickMid,
+        tickLength * 0.62,
+        Paint()..color = targetColor.withValues(alpha: opacity),
+      );
+      canvas.drawCircle(
+        center + _dir(state.needle) * tickMid,
+        tickLength * 0.62,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = colors.background.withValues(alpha: opacity),
+      );
     }
 
     // Nabe
-    canvas.drawCircle(center, radius * 0.075, Paint()..color = const Color(0xFF0B0B0E));
-    canvas.drawCircle(
-      center,
-      radius * 0.075,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = ringColor.withValues(alpha: 0.9),
-    );
-    canvas.drawCircle(center, radius * 0.025, Paint()..color = AppColors.text);
+    canvas.drawCircle(center, radius * 0.04, Paint()..color = colors.label);
+    canvas.drawCircle(center, radius * 0.018, Paint()..color = colors.background);
   }
 
   void _paintNeedle(
@@ -313,16 +363,16 @@ class _DialPainter extends CustomPainter {
     Offset center,
     double radius,
     double angle,
+    Color color,
     double opacity,
-    double glow,
   ) {
     canvas.save();
     canvas.translate(center.dx, center.dy);
     canvas.rotate(angle);
 
-    final tip = radius * 0.66;
-    final tail = radius * 0.42;
-    final width = radius * 0.085;
+    final tip = radius * 0.44;
+    final tail = radius * 0.15;
+    final width = radius * 0.042;
 
     final front = Path()
       ..moveTo(0, -tip)
@@ -334,49 +384,12 @@ class _DialPainter extends CustomPainter {
       ..lineTo(0, tail)
       ..lineTo(-width, 0)
       ..close();
-
-    final frontColor = Color.lerp(AppColors.accent, AppColors.gold, glow)!;
-    final frontDeep = Color.lerp(AppColors.accentDeep, const Color(0xFFC98A0E), glow)!;
-
-    canvas.drawPath(
-      front,
-      Paint()
-        ..color = frontColor.withValues(alpha: 0.35 * opacity)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
-    );
-    canvas.drawPath(
-      front,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [
-            frontColor.withValues(alpha: opacity),
-            frontColor.withValues(alpha: opacity),
-            frontDeep.withValues(alpha: opacity),
-            frontDeep.withValues(alpha: opacity),
-          ],
-          stops: const [0, 0.5, 0.5, 1],
-        ).createShader(Rect.fromLTRB(-width, -tip, width, 0)),
-    );
-    canvas.drawPath(
-      back,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [
-            const Color(0xFF4A4A55).withValues(alpha: opacity),
-            const Color(0xFF4A4A55).withValues(alpha: opacity),
-            const Color(0xFF2E2E36).withValues(alpha: opacity),
-            const Color(0xFF2E2E36).withValues(alpha: opacity),
-          ],
-          stops: const [0, 0.5, 0.5, 1],
-        ).createShader(Rect.fromLTRB(-width, 0, width, tail)),
-    );
+    canvas.drawPath(front, Paint()..color = color.withValues(alpha: opacity));
+    canvas.drawPath(back, Paint()..color = colors.tertiary.withValues(alpha: opacity));
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_DialPainter oldDelegate) => oldDelegate.state != state;
+  bool shouldRepaint(_DialPainter oldDelegate) =>
+      oldDelegate.state != state || oldDelegate.colors != colors;
 }

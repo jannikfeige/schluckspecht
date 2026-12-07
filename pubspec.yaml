@@ -34,7 +34,8 @@ dependencies:
     path: packages/heading_sensor
   geolocator: ^14.2.0
   http: ^1.6.0
-  material_ui: ^1.1.0
+  cupertino_icons: ^1.0.9
+  cupertino_ui: ^1.1.7
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3
 
@@ -60,7 +61,7 @@ flutter:
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.
-  uses-material-design: true
+  uses-material-design: false
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -99,6 +100,6 @@ flutter_launcher_icons:
   ios: true
   image_path: "assets/icon/icon.png"
   remove_alpha_ios: true
-  adaptive_icon_background: "#0B0B0E"
+  adaptive_icon_background: "#FF9500"
   adaptive_icon_foreground: "assets/icon/icon_foreground.png"
   min_sdk_android: 24

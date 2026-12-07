@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:schluckspecht/src/app.dart';
 import 'package:schluckspecht/src/ui/compass_dial.dart';
 import 'package:schluckspecht/src/services/sources.dart';
@@ -20,10 +20,13 @@ void main() {
     FakeLocationSource? location,
     Size size = const Size(393, 852),
     double textScale = 1,
+    Brightness brightness = Brightness.light,
   }) async {
     tester.view.physicalSize = size * 3;
     tester.view.devicePixelRatio = 3;
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    tester.platformDispatcher.platformBrightnessTestValue = brightness;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
@@ -43,21 +46,21 @@ void main() {
     await tester.pump();
     await frames(tester);
 
-    expect(find.text('SCHLUCKSPECHT'), findsOneWidget);
+    expect(find.text('Schluckspecht'), findsOneWidget);
     expect(find.text('120'), findsOneWidget);
     expect(find.text('m'), findsOneWidget);
-    expect(find.text('TIPPEN ZUM AUFDECKEN'), findsOneWidget);
-    expect(find.text('Laden a'), findsNothing);
+    expect(find.text('Antippen, um den Laden zu sehen'), findsOneWidget);
+    expect(find.text('Route'), findsNothing, reason: 'Name noch verborgen');
     expect(find.text('90° O'), findsOneWidget); // Peilung
-    expect(find.text('Nach rechts drehen  →'), findsOneWidget);
+    expect(find.text('Nach rechts drehen'), findsOneWidget);
 
-    await tester.tap(find.text('TIPPEN ZUM AUFDECKEN'));
+    await tester.tap(find.text('Antippen, um den Laden zu sehen'));
     await frames(tester);
     expect(find.text('Laden a'), findsOneWidget);
     expect(find.text('Route'), findsOneWidget);
-    expect(find.text('Nächster  1/2'), findsOneWidget);
+    expect(find.text('Nächster (1/2)'), findsOneWidget);
 
-    await tester.tap(find.text('Nächster  1/2'));
+    await tester.tap(find.text('Nächster (1/2)'));
     await frames(tester);
     expect(find.text('Laden b'), findsOneWidget);
     expect(find.text('300'), findsOneWidget);
@@ -72,7 +75,7 @@ void main() {
     heading.emit(88);
     await tester.pump();
     await frames(tester);
-    expect(find.text('Geradeaus! Prost 🍻'), findsOneWidget);
+    expect(find.text('Geradeaus. Prost!'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -82,9 +85,8 @@ void main() {
     heading.emit(0);
     await tester.pump();
     await frames(tester);
-    await tester.tap(find.text('METER'));
-    await tester.pump();
-    expect(find.text('FEET'), findsOneWidget);
+    await tester.tap(find.text('120')); // Zahl antippen wechselt die Einheit
+    await frames(tester);
     expect(find.text('394'), findsOneWidget);
     expect(find.text('ft'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
@@ -94,7 +96,7 @@ void main() {
     final (location, heading) = await pumpApp(tester);
     location.emit(0, 0);
     await tester.pump();
-    await tester.tap(find.text('KATEGORIE WECHSELN'));
+    await tester.tap(find.text('Promille'));
     await frames(tester);
     expect(find.text('Wohin soll die Nadel zeigen?'), findsOneWidget);
     await tester.tap(find.text('Tankstelle'));
@@ -104,11 +106,29 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('Einheit im Sheet auf Fuß stellen, mit „Fertig“ schließen', (tester) async {
+    final (location, heading) = await pumpApp(tester);
+    location.emit(0, 0);
+    heading.emit(0);
+    await tester.pump();
+    await frames(tester);
+    await tester.tap(find.text('Promille'));
+    await frames(tester);
+    await tester.tap(find.text('Fuß'));
+    await frames(tester);
+    await tester.tap(find.text('Fertig'));
+    await frames(tester);
+    expect(find.text('Fertig'), findsNothing);
+    expect(find.text('394'), findsOneWidget);
+    expect(find.text('ft'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Standort dauerhaft abgelehnt → Hinweis mit Einstellungen', (tester) async {
     final location = FakeLocationSource(status: LocationStatus.deniedForever);
     await pumpApp(tester, location: location);
     await tester.pump();
-    expect(find.text('Standort gesperrt'), findsOneWidget);
+    expect(find.text('Kein Zugriff auf den Standort'), findsOneWidget);
     await tester.tap(find.text('Einstellungen öffnen'));
     expect(location.appSettingsOpened, 1);
     await tester.pumpWidget(const SizedBox());
@@ -120,7 +140,12 @@ void main() {
     ('iPhone 13 mini', Size(375, 812)),
   ]) {
     testWidgets('$name mit großer Schrift: kein Überlauf, Kompass bleibt groß', (tester) async {
-      final (location, heading) = await pumpApp(tester, size: size, textScale: 2);
+      final (location, heading) = await pumpApp(
+        tester,
+        size: size,
+        textScale: 2,
+        brightness: Brightness.dark,
+      );
       location.emit(0, 0, accuracy: 2000);
       heading.emit(0, accuracy: 60);
       await tester.pump();

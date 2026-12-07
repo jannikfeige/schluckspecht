@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 import 'compass_controller.dart';
 import 'services/demo.dart';
@@ -46,11 +46,11 @@ class _SchluckspechtAppState extends State<SchluckspechtApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    // Hell oder dunkel folgt der Systemeinstellung.
+    return CupertinoApp(
       title: 'Schluckspecht',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
-      themeMode: ThemeMode.dark,
       // Große Systemschrift ja, aber gedeckelt – sonst bleibt für den Kompass kein Platz.
       builder: (context, child) =>
           MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child!),

@@ -1,4 +1,4 @@
-"""Erzeugt das App-Icon (Kompass mit Flaschen-Nadel) als PNG.
+"""Erzeugt das App-Icon (Kompass mit Flaschen-Nadel) im iOS-Stil als PNG.
 
     python3 tool/make_icon.py   ->  assets/icon/icon.png, assets/icon/icon_foreground.png
 Danach: dart run flutter_launcher_icons
@@ -13,13 +13,13 @@ SIZE = 1024
 S = SIZE * SS
 OUT = Path(__file__).resolve().parent.parent / "assets" / "icon"
 
-BG_TOP = (30, 30, 36)
-BG_BOTTOM = (8, 8, 10)
-ACCENT = (255, 75, 43)
-GOLD = (255, 194, 58)
-GOLD_DEEP = (201, 138, 14)
-TICK = (120, 120, 132)
-WHITE = (244, 244, 245)
+# iOS systemOrange als Verlauf, wie bei Apples eigenen Icons
+BG_TOP = (255, 184, 64)
+BG_BOTTOM = (255, 122, 0)
+WHITE = (255, 255, 255)
+SHADE = (255, 236, 214)  # rechte Nadelhälfte
+RED = (255, 59, 48)  # systemRed
+LABEL = (232, 108, 0)
 
 
 def background():
@@ -39,62 +39,53 @@ def rotate_point(x, y, cx, cy, angle):
 
 
 def compass(scale):
-    """Zeichnet Ring, Skala und Flaschen-Nadel auf transparentem Grund."""
+    """Skala, Nord-Marke und Flaschen-Nadel auf transparentem Grund."""
     layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     cx = cy = S / 2
-    r = S * 0.36 * scale
-
-    # Glühen des Rings
-    glow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    w = S * 0.03 * scale
-    gd.ellipse([cx - r, cy - r, cx + r, cy + r], outline=ACCENT + (150,), width=int(w))
-    glow = glow.filter(ImageFilter.GaussianBlur(S * 0.02 * scale))
-    layer.alpha_composite(glow)
-
+    r = S * 0.37 * scale
     d = ImageDraw.Draw(layer)
-    # Scheibe
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(14, 14, 18, 255))
-    # Ring
-    rw = S * 0.016 * scale
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=ACCENT + (255,), width=int(rw))
 
-    # Skala
-    for deg in range(0, 360, 15):
-        major = deg % 90 == 0
-        outer = r - rw * 2.2
-        length = r * (0.13 if major else 0.065)
+    # Skala wie in Apples Kompass: feine Striche, alle 30° kräftig
+    for deg in range(0, 360, 6):
+        major = deg % 30 == 0
+        length = r * (0.15 if major else 0.10)
         a = math.radians(deg)
-        x1, y1 = cx + math.sin(a) * outer, cy - math.cos(a) * outer
-        x2, y2 = cx + math.sin(a) * (outer - length), cy - math.cos(a) * (outer - length)
-        d.line([x1, y1, x2, y2], fill=(WHITE if major else TICK) + (255,), width=int(S * (0.012 if major else 0.007) * scale))
+        x1, y1 = cx + math.sin(a) * r, cy - math.cos(a) * r
+        x2, y2 = cx + math.sin(a) * (r - length), cy - math.cos(a) * (r - length)
+        alpha = 255 if major else 150
+        width = int(S * (0.014 if major else 0.007) * scale)
+        d.line([x1, y1, x2, y2], fill=WHITE + (alpha,), width=width)
 
-    # Nadel als Bierflasche, schräg nach rechts oben
+    # Nord-Marke
+    tri = r * 0.11
+    d.polygon(
+        [(cx, cy - r - tri * 0.25), (cx - tri * 0.75, cy - r - tri * 1.35), (cx + tri * 0.75, cy - r - tri * 1.35)],
+        fill=RED + (255,),
+    )
+
+    # Nadel als Flasche, schräg nach rechts oben
     angle = 40
-    bw = r * 0.30  # Bauchbreite
-    body_top = cy - r * 0.10
-    body_bottom = cy + r * 0.52
-    shoulder = cy - r * 0.30
+    bw = r * 0.30
+    body_top = cy - r * 0.08
+    body_bottom = cy + r * 0.50
+    shoulder = cy - r * 0.28
     neck_w = bw * 0.42
-    neck_top = cy - r * 0.62
+    neck_top = cy - r * 0.60
 
-    def poly(points, fill):
-        d.polygon([rotate_point(x, y, cx, cy, angle) for x, y in points], fill=fill)
+    def poly(draw, points, fill):
+        draw.polygon([rotate_point(x, y, cx, cy, angle) for x, y in points], fill=fill)
 
-    # Schatten/Glow der Flasche
-    shadow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(shadow)
-    bottle_outline = [
+    outline = [
         (cx - bw / 2, body_bottom), (cx - bw / 2, body_top), (cx - neck_w / 2, shoulder),
         (cx - neck_w / 2, neck_top), (cx + neck_w / 2, neck_top), (cx + neck_w / 2, shoulder),
         (cx + bw / 2, body_top), (cx + bw / 2, body_bottom),
     ]
-    sd.polygon([rotate_point(x, y, cx, cy, angle) for x, y in bottle_outline], fill=GOLD + (170,))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(S * 0.025 * scale))
-    layer.alpha_composite(shadow)
+    # weicher Schatten, damit die Nadel über der Skala schwebt
+    shadow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    poly(ImageDraw.Draw(shadow), [(x, y + r * 0.04) for x, y in outline], (150, 60, 0, 110))
+    layer.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(S * 0.018 * scale)))
     d = ImageDraw.Draw(layer)
 
-    # linke (helle) und rechte (dunkle) Hälfte wie bei einer Kompassnadel
     left = [
         (cx - bw / 2, body_bottom), (cx - bw / 2, body_top), (cx - neck_w / 2, shoulder),
         (cx - neck_w / 2, neck_top), (cx, neck_top), (cx, body_bottom),
@@ -103,21 +94,17 @@ def compass(scale):
         (cx, body_bottom), (cx, neck_top), (cx + neck_w / 2, neck_top),
         (cx + neck_w / 2, shoulder), (cx + bw / 2, body_top), (cx + bw / 2, body_bottom),
     ]
-    poly(left, GOLD + (255,))
-    poly(right, GOLD_DEEP + (255,))
+    poly(d, left, WHITE + (255,))
+    poly(d, right, SHADE + (255,))
     # Kronkorken
-    cap_h = r * 0.07
-    poly([(cx - neck_w * 0.62, neck_top), (cx + neck_w * 0.62, neck_top),
-          (cx + neck_w * 0.62, neck_top - cap_h), (cx - neck_w * 0.62, neck_top - cap_h)], ACCENT + (255,))
+    cap_h = r * 0.075
+    poly(d, [(cx - neck_w * 0.62, neck_top), (cx + neck_w * 0.62, neck_top),
+             (cx + neck_w * 0.62, neck_top - cap_h), (cx - neck_w * 0.62, neck_top - cap_h)], RED + (255,))
     # Etikett
-    lab_top = cy + r * 0.02
+    lab_top = cy + r * 0.06
     lab_bot = cy + r * 0.30
-    poly([(cx - bw / 2, lab_bot), (cx - bw / 2, lab_top), (cx + bw / 2, lab_top), (cx + bw / 2, lab_bot)], (14, 14, 18, 235))
-    poly([(cx - bw * 0.30, lab_bot - r * 0.08), (cx - bw * 0.30, lab_top + r * 0.08),
-          (cx + bw * 0.30, lab_top + r * 0.08), (cx + bw * 0.30, lab_bot - r * 0.08)], ACCENT + (255,))
-    # Nord-Markierung oben
-    tri = r * 0.10
-    d.polygon([(cx, cy - r - tri * 0.2 + tri * 1.3), (cx - tri * 0.7, cy - r - tri * 0.6), (cx + tri * 0.7, cy - r - tri * 0.6)], fill=WHITE + (255,))
+    poly(d, [(cx - bw / 2, lab_bot), (cx - bw / 2, lab_top), (cx + bw / 2, lab_top), (cx + bw / 2, lab_bot)],
+         LABEL + (255,))
     return layer
 
 
@@ -130,5 +117,5 @@ full = background()
 full.alpha_composite(compass(1.0))
 save(full.convert("RGB").convert("RGBA"), "icon.png")
 # Adaptives Android-Icon: Motiv kleiner (sichere Zone ~66 %), transparenter Hintergrund
-save(compass(0.72), "icon_foreground.png")
+save(compass(0.70), "icon_foreground.png")
 print("ok", OUT)

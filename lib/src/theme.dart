@@ -1,56 +1,64 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
+/// Farben nach Apples Systempalette. Alle passen sich Hell/Dunkel und
+/// „Kontrast erhöhen“ an; vor dem Malen mit [resolve] auflösen.
 abstract final class AppColors {
-  static const background = Color(0xFF09090B);
-  static const surface = Color(0xFF131317);
-  static const surfaceHigh = Color(0xFF1C1C22);
-  static const outline = Color(0xFF2A2A32);
-  static const accent = Color(0xFFFF4B2B);
-  static const accentDeep = Color(0xFFB8250F);
-  static const gold = Color(0xFFFFC23A);
-  static const text = Color(0xFFF4F4F5);
-  static const muted = Color(0xFF8C8C97);
-  static const faint = Color(0xFF4B4B56);
+  /// Akzent: Bernstein wie ein Pils im Gegenlicht.
+  static const accent = CupertinoColors.systemOrange;
+
+  /// Auf Kurs.
+  static const onTarget = CupertinoColors.systemGreen;
+
+  /// Norden auf der Kompassrose.
+  static const north = CupertinoColors.systemRed;
+
+  static const warning = CupertinoColors.systemOrange;
+  static const label = CupertinoColors.label;
+  static const secondaryLabel = CupertinoColors.secondaryLabel;
+  static const tertiaryLabel = CupertinoColors.tertiaryLabel;
+  static const separator = CupertinoColors.separator;
+  static const background = CupertinoColors.systemBackground;
+  static const groupedBackground = CupertinoColors.systemGroupedBackground;
+  static const card = CupertinoColors.secondarySystemBackground;
+  static const fill = CupertinoColors.tertiarySystemFill;
+
+  static Color resolve(Color color, BuildContext context) =>
+      CupertinoDynamicColor.resolve(color, context);
+}
+
+/// iOS-Textstile (Standardgröße „Groß“ aus den Human Interface Guidelines).
+abstract final class AppText {
+  static const largeTitle = TextStyle(
+    fontSize: 34,
+    height: 41 / 34,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.4,
+  );
+  static const title2 = TextStyle(
+    fontSize: 22,
+    height: 28 / 22,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.26,
+  );
+  static const headline = TextStyle(
+    fontSize: 17,
+    height: 22 / 17,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.43,
+  );
+  static const body = TextStyle(fontSize: 17, height: 22 / 17, letterSpacing: -0.43);
+  static const subheadline = TextStyle(fontSize: 15, height: 20 / 15, letterSpacing: -0.23);
+  static const footnote = TextStyle(fontSize: 13, height: 18 / 13, letterSpacing: -0.08);
+  static const caption = TextStyle(fontSize: 12, height: 16 / 12);
 }
 
 const List<FontFeature> tabularFigures = [FontFeature.tabularFigures()];
 
-ThemeData buildTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: AppColors.accent, brightness: Brightness.dark)
-      .copyWith(
-        primary: AppColors.accent,
-        onPrimary: Colors.white,
-        secondary: AppColors.gold,
-        surface: AppColors.surface,
-        onSurface: AppColors.text,
-        outline: AppColors.outline,
-      );
-  return ThemeData(
-    useMaterial3: true,
-    brightness: Brightness.dark,
-    colorScheme: scheme,
-    scaffoldBackgroundColor: AppColors.background,
-    splashFactory: InkSparkle.splashFactory,
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: AppColors.surface,
-      showDragHandle: true,
-      dragHandleColor: AppColors.faint,
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: AppColors.accent,
-        foregroundColor: Colors.white,
-        textStyle: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.3),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.text,
-        side: const BorderSide(color: AppColors.outline),
-        textStyle: const TextStyle(fontWeight: FontWeight.w600),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    ),
-  );
-}
+/// Kontinuierliche Ecken wie bei iOS.
+RoundedSuperellipseBorder continuousCorners(double radius) =>
+    RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(radius)));
+
+CupertinoThemeData buildTheme() => const CupertinoThemeData(
+  primaryColor: AppColors.accent,
+  scaffoldBackgroundColor: AppColors.background,
+);

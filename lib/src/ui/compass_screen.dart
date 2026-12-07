@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../compass_controller.dart';
@@ -72,7 +72,7 @@ class _CompassScreenState extends State<CompassScreen> {
   }
 
   Future<void> _chooseCategory() async {
-    final chosen = await showCategorySheet(context, _c.category);
+    final chosen = await showCategorySheet(context, _c);
     if (chosen != null) await _c.setCategory(chosen);
   }
 
@@ -93,8 +93,20 @@ class _CompassScreenState extends State<CompassScreen> {
       opened = false;
     }
     if (!opened && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Karten-App ließ sich nicht öffnen.')));
+      await showCupertinoDialog<void>(
+        context: context,
+        builder: (context) => CupertinoAlertDialog(
+          title: const Text('Karten-App nicht verfügbar'),
+          content: const Text('Die Route ließ sich nicht öffnen.'),
+          actions: [
+            CupertinoDialogAction(
+              isDefaultAction: true,
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
     }
   }
 
@@ -107,36 +119,55 @@ class _CompassScreenState extends State<CompassScreen> {
     } catch (_) {}
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: _c,
-          builder: (context, _) {
-            final granted =
-                _c.locationStatus == LocationStatus.granted || _c.locationStatus == null;
-            return Column(
-              children: [
-                _Header(
-                  emoji: _c.category.emoji,
-                  label: _c.category.shortLabel,
-                  onTap: _chooseCategory,
-                ),
-                Expanded(child: granted ? _buildCompass(context) : PermissionPanel(controller: _c)),
-                _Footer(onTapOsm: _openOsmCopyright),
-              ],
-            );
-          },
-        ),
-      ),
-    );
+  void _toggleUnit() {
+    HapticFeedback.selectionClick();
+    _c.toggleUnit();
   }
 
-  Widget _buildCompass(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) =>
-          _buildCompassColumn(context, compact: constraints.maxHeight < 560),
+  @override
+  Widget build(BuildContext context) {
+    final dark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
+    final background = AppColors.resolve(AppColors.background, context);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+        statusBarColor: const Color(0x00000000),
+        systemNavigationBarColor: background,
+      ),
+      child: CupertinoPageScaffold(
+        backgroundColor: background,
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: _c,
+            builder: (context, _) {
+              final granted =
+                  _c.locationStatus == LocationStatus.granted || _c.locationStatus == null;
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  // Kleine Displays (iPhone SE) oder große Schrift: alles außer dem
+                  // Kompass rückt zusammen.
+                  final compact = constraints.maxHeight < 620;
+                  return Column(
+                    children: [
+                      _Header(
+                        emoji: _c.category.emoji,
+                        label: _c.category.shortLabel,
+                        compact: compact,
+                        onTap: _chooseCategory,
+                      ),
+                      Expanded(
+                        child: granted
+                            ? _buildCompassColumn(context, compact: compact)
+                            : PermissionPanel(controller: _c),
+                      ),
+                      _Footer(onTapOsm: _openOsmCopyright, compact: compact),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 
@@ -146,14 +177,16 @@ class _CompassScreenState extends State<CompassScreen> {
     // Eine Hintergrund-Aktualisierung lässt das bekannte Ziel stehen.
     final searching = _c.searchingWithoutTarget;
     final status = _statusText();
-    final gap = compact ? 6.0 : 12.0;
+    final bearing = searching ? null : target?.bearing;
+    String degrees(double? value) => value == null
+        ? '–'
+        : '${normalizeDegrees(value.roundToDouble()).round()}° ${cardinal(value)}';
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
         children: [
-          const SizedBox(height: 4),
-          _StatusLine(text: status.text, tone: status.tone, busy: status.busy, onTap: status.onTap),
+          _StatusLine(status: status),
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -165,39 +198,55 @@ class _CompassScreenState extends State<CompassScreen> {
               },
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final side = math.min(constraints.maxWidth, constraints.maxHeight);
-                  return Center(
-                    child: SizedBox.square(
-                      dimension: math.max(0, side - 8),
-                      child: CompassDial(
-                        heading: _c.compassAvailable ? (heading ?? 0) : 0,
-                        bearing: searching ? null : target?.bearing,
-                        onTarget: _onTarget,
-                        searching: searching,
-                      ),
+                  // Kompass und Entfernung bilden eine Gruppe, eher oben: Wächst die Karte
+                  // darunter, rückt der Kompass nur ein Stück statt zu springen.
+                  final distanceHeight = compact ? 54.0 : 72.0;
+                  final side = math.max(
+                    0.0,
+                    math.min(constraints.maxWidth, constraints.maxHeight - distanceHeight) - 4,
+                  );
+                  return Align(
+                    alignment: const Alignment(0, -0.35),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox.square(
+                          dimension: side,
+                          child: CompassDial(
+                            heading: _c.compassAvailable ? (heading ?? 0) : 0,
+                            bearing: bearing,
+                            onTarget: _onTarget,
+                            searching: searching,
+                          ),
+                        ),
+                        SizedBox(
+                          height: distanceHeight,
+                          child: Center(
+                            child: DistanceDisplay(
+                              distance: searching ? null : target?.distance,
+                              unit: _c.unit,
+                              compact: compact,
+                              onTap: _toggleUnit,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   );
                 },
               ),
             ),
           ),
-          DistanceDisplay(distance: searching ? null : target?.distance, unit: _c.unit),
-          SizedBox(height: compact ? 6 : 10),
-          RevealCard(controller: _c, onOpenMaps: _openMaps, onChangeCategory: _chooseCategory),
-          SizedBox(height: gap),
-          _StatsRow(controller: _c, onTarget: _onTarget),
-          // Auf kleinen Displays bleibt der Kompass wichtiger; Kategorie geht
-          // weiterhin über den Chip oben oder per Wischen.
-          if (compact)
-            const SizedBox(height: 8)
-          else ...[
-            const SizedBox(height: 4),
-            _CategorySwitcher(
-              onPrevious: () => _c.cycleCategory(-1),
-              onNext: () => _c.cycleCategory(1),
-              onOpen: _chooseCategory,
-            ),
-          ],
+          SizedBox(height: compact ? 8 : 14),
+          TargetCard(
+            controller: _c,
+            onOpenMaps: _openMaps,
+            onChangeCategory: _chooseCategory,
+            headingText: _c.compassAvailable ? degrees(heading) : 'kein Kompass',
+            bearingText: degrees(bearing),
+            onTarget: _onTarget,
+          ),
+          SizedBox(height: compact ? 8 : 12),
         ],
       ),
     );
@@ -207,35 +256,36 @@ class _CompassScreenState extends State<CompassScreen> {
   _Status _statusText() {
     final c = _c;
     if (c.locationStatus == null) return const _Status('Standort wird geprüft …', busy: true);
-    if (c.position == null) return const _Status('Suche GPS-Signal …', busy: true);
+    if (c.position == null) return const _Status('Warte auf GPS …', busy: true);
     final target = c.target;
     if (target == null) {
       if (c.phase == SearchPhase.searching) {
         return _Status('Suche nach ${c.category.searchLabel} …', busy: true);
       }
       if (c.phase == SearchPhase.error) {
-        // „Nochmal“-Knopf sitzt in der Karte darunter.
+        // Der Knopf „Erneut suchen“ sitzt in der Karte darunter.
         return _Status(c.errorMessage ?? 'Suche fehlgeschlagen.', tone: _Tone.warning);
       }
       if (c.nothingFound) {
         final radius = formatDistance(c.result?.radius.toDouble() ?? 50000, c.unit);
-        return _Status('Nichts im Umkreis von $radius. Andere Kategorie?', tone: _Tone.warning);
+        return _Status('Nichts im Umkreis von $radius', tone: _Tone.warning);
       }
       return const _Status('Gleich geht’s los …', busy: true);
     }
-    // Ab hier gibt es ein Ziel; eine laufende Aktualisierung zeigt nur den Punkt.
+    // Ab hier gibt es ein Ziel; eine laufende Aktualisierung zeigt nur den Kreisel.
     final busy = c.refreshing;
     if (c.approximateLocation) {
       return _Status(
-        'Nur ungefährer Standort – tippen für „Genauer Standort“',
+        'Nur ungefährer Standort. Hier tippen und „Genauer Standort“ einschalten.',
         tone: _Tone.warning,
+        icon: CupertinoIcons.exclamationmark_triangle_fill,
         busy: busy,
         onTap: c.fixApproximateLocation,
       );
     }
     if (!c.compassAvailable) {
       return _Status(
-        'Kein Kompass: Nadel zeigt relativ zu Norden',
+        'Kein Kompass: Die Nadel zeigt relativ zu Norden.',
         tone: _Tone.warning,
         busy: busy,
       );
@@ -243,58 +293,86 @@ class _CompassScreenState extends State<CompassScreen> {
     if (c.heading == null) return const _Status('Warte auf Kompass …', busy: true);
     if (c.needsCalibration) {
       return _Status(
-        'Kompass ungenau – Handy in einer 8 schwenken',
+        'Kompass ungenau. Handy in einer liegenden 8 schwenken.',
         tone: _Tone.warning,
+        icon: CupertinoIcons.exclamationmark_triangle_fill,
         busy: busy,
       );
     }
-    if (_onTarget) return _Status('Geradeaus! Prost 🍻', tone: _Tone.success, busy: busy);
+    if (_onTarget) {
+      return _Status(
+        'Geradeaus. Prost!',
+        tone: _Tone.success,
+        icon: CupertinoIcons.checkmark_circle_fill,
+        busy: busy,
+      );
+    }
     final relative = c.relativeBearing ?? 0;
     if (relative.abs() > 135) {
-      return _Status('Umdrehen – es liegt hinter dir', tone: _Tone.normal, busy: busy);
+      return _Status(
+        'Umdrehen, es liegt hinter dir',
+        tone: _Tone.normal,
+        icon: CupertinoIcons.arrow_uturn_down,
+        busy: busy,
+      );
     }
     return relative > 0
-        ? _Status('Nach rechts drehen  →', tone: _Tone.normal, busy: busy)
-        : _Status('←  Nach links drehen', tone: _Tone.normal, busy: busy);
+        ? _Status(
+            'Nach rechts drehen',
+            tone: _Tone.normal,
+            icon: CupertinoIcons.arrow_turn_up_right,
+            busy: busy,
+          )
+        : _Status(
+            'Nach links drehen',
+            tone: _Tone.normal,
+            icon: CupertinoIcons.arrow_turn_up_left,
+            busy: busy,
+          );
   }
-}
-
-class _Status {
-  const _Status(this.text, {this.tone = _Tone.muted, this.busy = false, this.onTap});
-
-  final String text;
-  final _Tone tone;
-  final bool busy;
-  final VoidCallback? onTap;
 }
 
 enum _Tone { normal, muted, warning, success }
 
+class _Status {
+  const _Status(this.text, {this.tone = _Tone.muted, this.busy = false, this.icon, this.onTap});
+
+  final String text;
+  final _Tone tone;
+  final bool busy;
+  final IconData? icon;
+  final VoidCallback? onTap;
+}
+
 class _Header extends StatelessWidget {
-  const _Header({required this.emoji, required this.label, required this.onTap});
+  const _Header({
+    required this.emoji,
+    required this.label,
+    required this.compact,
+    required this.onTap,
+  });
 
   final String emoji;
   final String label;
+  final bool compact;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
+      padding: const EdgeInsets.fromLTRB(16, 6, 12, 2),
       child: Row(
         children: [
-          const Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'SCHLUCKSPECHT',
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 3.5,
-                  color: AppColors.text,
+          Flexible(
+            child: Semantics(
+              header: true,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Schluckspecht',
+                  maxLines: 1,
+                  style: compact ? AppText.title2 : AppText.largeTitle,
                 ),
               ),
             ),
@@ -303,30 +381,29 @@ class _Header extends StatelessWidget {
           Expanded(
             child: Align(
               alignment: Alignment.centerRight,
-              child: Material(
-                color: AppColors.surface,
-                shape: const StadiumBorder(side: BorderSide(color: AppColors.outline)),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 7, 8, 7),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(emoji, style: const TextStyle(fontSize: 15)),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                          ),
+              child: Semantics(
+                label: 'Kategorie: $label. Ändern',
+                button: true,
+                excludeSemantics: true,
+                child: CupertinoButton.tinted(
+                  sizeStyle: CupertinoButtonSize.small,
+                  onPressed: onTap,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(emoji, style: const TextStyle(fontSize: 14)),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
-                        const Icon(Icons.expand_more, size: 18, color: AppColors.muted),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 3),
+                      const Icon(CupertinoIcons.chevron_down, size: 13),
+                    ],
                   ),
                 ),
               ),
@@ -339,40 +416,42 @@ class _Header extends StatelessWidget {
 }
 
 class _StatusLine extends StatelessWidget {
-  const _StatusLine({required this.text, required this.tone, required this.busy, this.onTap});
+  const _StatusLine({required this.status});
 
-  final String text;
-  final _Tone tone;
-  final bool busy;
-  final VoidCallback? onTap;
+  final _Status status;
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (tone) {
-      _Tone.normal => AppColors.text,
-      _Tone.muted => AppColors.muted,
-      _Tone.warning => AppColors.gold,
-      _Tone.success => AppColors.gold,
-    };
+    final color = AppColors.resolve(switch (status.tone) {
+      _Tone.normal => AppColors.label,
+      _Tone.muted => AppColors.secondaryLabel,
+      _Tone.warning => AppColors.warning,
+      _Tone.success => AppColors.onTarget,
+    }, context);
     final line = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 24),
+      constraints: const BoxConstraints(minHeight: 28),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (busy) ...[const PulsingDot(), const SizedBox(width: 8)],
+          if (status.busy) ...[
+            const CupertinoActivityIndicator(radius: 8),
+            const SizedBox(width: 8),
+          ],
+          if (status.icon != null) ...[
+            Icon(status.icon, size: 17, color: color),
+            const SizedBox(width: 6),
+          ],
           Flexible(
             child: Text(
-              text,
+              status.text,
               maxLines: 2,
               textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.25,
-                fontWeight: tone == _Tone.success ? FontWeight.w800 : FontWeight.w600,
+              style: AppText.subheadline.copyWith(
                 color: color,
-                decoration: onTap == null ? null : TextDecoration.underline,
-                decorationColor: color.withValues(alpha: 0.5),
+                fontWeight: status.tone == _Tone.normal || status.tone == _Tone.success
+                    ? FontWeight.w600
+                    : FontWeight.w400,
               ),
             ),
           ),
@@ -381,106 +460,36 @@ class _StatusLine extends StatelessWidget {
     );
     return Semantics(
       liveRegion: true,
-      button: onTap != null,
-      child: onTap == null
+      button: status.onTap != null,
+      child: status.onTap == null
           ? line
-          : GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: line),
-    );
-  }
-}
-
-class _StatsRow extends StatelessWidget {
-  const _StatsRow({required this.controller, required this.onTarget});
-
-  final CompassController controller;
-  final bool onTarget;
-
-  @override
-  Widget build(BuildContext context) {
-    final heading = controller.heading?.heading;
-    final bearing = controller.searchingWithoutTarget ? null : controller.target?.bearing;
-    String degrees(double? value) => value == null
-        ? '–'
-        : '${normalizeDegrees(value.roundToDouble()).round()}° ${cardinal(value)}';
-    return Row(
-      children: [
-        Expanded(
-          child: StatTile(
-            label: 'KURS',
-            value: controller.compassAvailable ? degrees(heading) : 'kein',
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: StatTile(label: 'PEILUNG', value: degrees(bearing), highlight: onTarget),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: StatTile(
-            label: 'EINHEIT',
-            value: controller.unit == DistanceUnit.metric ? 'METER' : 'FEET',
-            onTap: () {
-              HapticFeedback.selectionClick();
-              controller.toggleUnit();
-            },
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _CategorySwitcher extends StatelessWidget {
-  const _CategorySwitcher({required this.onPrevious, required this.onNext, required this.onOpen});
-
-  final VoidCallback onPrevious;
-  final VoidCallback onNext;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        IconButton(
-          tooltip: 'Vorige Kategorie',
-          onPressed: onPrevious,
-          icon: const Icon(Icons.chevron_left, color: AppColors.muted),
-        ),
-        Expanded(
-          child: TextButton(
-            onPressed: onOpen,
-            style: TextButton.styleFrom(foregroundColor: AppColors.muted),
-            child: const Text(
-              'KATEGORIE WECHSELN',
-              style: TextStyle(fontSize: 11, letterSpacing: 2.2, fontWeight: FontWeight.w800),
-            ),
-          ),
-        ),
-        IconButton(
-          tooltip: 'Nächste Kategorie',
-          onPressed: onNext,
-          icon: const Icon(Icons.chevron_right, color: AppColors.muted),
-        ),
-      ],
+          : GestureDetector(behavior: HitTestBehavior.opaque, onTap: status.onTap, child: line),
     );
   }
 }
 
 class _Footer extends StatelessWidget {
-  const _Footer({required this.onTapOsm});
+  const _Footer({required this.onTapOsm, required this.compact});
 
   final VoidCallback onTapOsm;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: GestureDetector(
-        onTap: onTapOsm,
-        child: const Text(
-          'Kartendaten © OpenStreetMap-Mitwirkende · Trink verantwortungsvoll',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 10, color: AppColors.faint),
+    return GestureDetector(
+      onTap: onTapOsm,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, compact ? 2 : 4, 16, compact ? 2 : 6),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'Kartendaten von OpenStreetMap. Trink verantwortungsvoll.',
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            style: AppText.caption.copyWith(
+              color: AppColors.resolve(AppColors.tertiaryLabel, context),
+            ),
+          ),
         ),
       ),
     );
