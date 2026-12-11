@@ -165,6 +165,7 @@ class _MapPageState extends State<MapPage> {
   Timer? _debounce;
   bool _ready = false;
   bool _userMoved = false;
+  (double, double)? _lastPosition;
 
   static const _fallback = LatLng(52.5200, 13.4050);
 
@@ -188,6 +189,11 @@ class _MapPageState extends State<MapPage> {
   }
 
   void _onCompass() {
+    // Der Kompass meldet sich bei jeder Drehung; neu zeichnen nur bei neuer Position.
+    final p = widget.compass.position;
+    final key = p == null ? null : (p.lat, p.lon);
+    if (key == _lastPosition) return;
+    _lastPosition = key;
     // Sobald der Standort da ist, einmal dorthin springen (solange nicht selbst verschoben).
     final me = _me;
     if (_ready && !_userMoved && me != null) {

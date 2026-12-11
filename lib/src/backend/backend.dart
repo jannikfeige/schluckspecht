@@ -24,10 +24,13 @@ class Backend {
   Backend._();
 
   static bool _ready = false;
+  static Future<void>? _init;
 
-  /// Einmal beim Start aufrufen. Ohne Konfiguration passiert nichts.
-  static Future<void> init() async {
-    if (!backendConfigured || _ready) return;
+  /// Beim Start aufrufen (ohne zu warten). Ohne Konfiguration passiert nichts.
+  static Future<void> init() => _init ??= _initialize();
+
+  static Future<void> _initialize() async {
+    if (!backendConfigured) return;
     try {
       await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseAnonKey);
       _ready = true;
@@ -47,6 +50,7 @@ class Backend {
   /// Anonym angemeldete Nutzer-ID (Freunde brauchen kein Konto).
   static Future<String> userId() async {
     try {
+      await init();
       final c = client;
       final session = c.auth.currentSession;
       if (session != null) return session.user.id;
