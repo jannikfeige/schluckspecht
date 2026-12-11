@@ -9,15 +9,20 @@ import '../compass_controller.dart';
 import '../geo.dart';
 import '../services/ranking.dart';
 import '../services/sources.dart';
+import '../shops/shop_reports_api.dart';
+import '../shops/shop_sheet.dart';
 import '../theme.dart';
 import 'compass_dial.dart';
 import 'widgets.dart';
 
 /// Der Hauptbildschirm: Kompass, Entfernung, versteckter Name, Werte.
 class CompassScreen extends StatefulWidget {
-  const CompassScreen({super.key, required this.controller});
+  const CompassScreen({super.key, required this.controller, this.reports});
 
   final CompassController controller;
+
+  /// Für die Laden-Details mit Community-Sortiment; ohne: kein Details-Knopf.
+  final ShopReportsApi? reports;
 
   @override
   State<CompassScreen> createState() => _CompassScreenState();
@@ -241,6 +246,15 @@ class _CompassScreenState extends State<CompassScreen> {
           TargetCard(
             controller: _c,
             onOpenMaps: _openMaps,
+            onDetails: widget.reports == null
+                ? null
+                : (target) => showShopSheet(
+                    context,
+                    place: target.place,
+                    reports: widget.reports!,
+                    distance: target.distance,
+                    unit: _c.unit,
+                  ),
             onChangeCategory: _chooseCategory,
             headingText: _c.compassAvailable ? degrees(heading) : 'kein Kompass',
             bearingText: degrees(bearing),

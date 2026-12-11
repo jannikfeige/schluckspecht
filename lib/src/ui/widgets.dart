@@ -88,10 +88,14 @@ class TargetCard extends StatelessWidget {
     required this.headingText,
     required this.bearingText,
     required this.onTarget,
+    this.onDetails,
   });
 
   final CompassController controller;
   final void Function(RankedPlace target) onOpenMaps;
+
+  /// Öffnet die Laden-Details (Sortiment, Community).
+  final void Function(RankedPlace target)? onDetails;
   final VoidCallback onChangeCategory;
   final String headingText;
   final String bearingText;
@@ -203,7 +207,9 @@ class TargetCard extends StatelessWidget {
       index: controller.selectedIndex,
       count: controller.targetCount,
       onOpenMaps: () => onOpenMaps(target),
-      onNext: controller.targetCount > 1
+      onDetails: onDetails == null ? null : () => onDetails!(target),
+      pinned: controller.pinned,
+      onNext: controller.targetCount > 1 || controller.pinned
           ? () {
               HapticFeedback.selectionClick();
               controller.nextTarget();
@@ -305,6 +311,8 @@ class _RevealedInfo extends StatelessWidget {
     required this.onOpenMaps,
     required this.onNext,
     required this.onHide,
+    this.onDetails,
+    this.pinned = false,
   });
 
   final RankedPlace target;
@@ -313,6 +321,10 @@ class _RevealedInfo extends StatelessWidget {
   final VoidCallback onOpenMaps;
   final VoidCallback? onNext;
   final VoidCallback onHide;
+  final VoidCallback? onDetails;
+
+  /// Auf der Karte gewählt statt „der nächste“.
+  final bool pinned;
 
   @override
   Widget build(BuildContext context) {
@@ -365,6 +377,22 @@ class _RevealedInfo extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onDetails != null)
+                Semantics(
+                  label: 'Details und Sortiment',
+                  button: true,
+                  excludeSemantics: true,
+                  child: CupertinoButton(
+                    padding: const EdgeInsets.all(8),
+                    minimumSize: const Size(44, 44),
+                    onPressed: onDetails,
+                    child: Icon(
+                      CupertinoIcons.info_circle,
+                      size: 22,
+                      color: AppColors.resolve(AppColors.accent, context),
+                    ),
+                  ),
+                ),
               Semantics(
                 label: 'Wieder verbergen',
                 button: true,
@@ -404,7 +432,7 @@ class _RevealedInfo extends StatelessWidget {
                       sizeStyle: CupertinoButtonSize.medium,
                       onPressed: onNext,
                       child: Text(
-                        'Nächster (${index + 1}/$count)',
+                        pinned ? 'Zum Nächsten' : 'Nächster (${index + 1}/$count)',
                         maxLines: 1,
                         style: const TextStyle(fontFeatures: tabularFigures),
                       ),

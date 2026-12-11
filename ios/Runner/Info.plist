@@ -28,6 +28,10 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Für Fotos im Party-Feed.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Damit du Fotos aus deiner Mediathek im Party-Feed teilen kannst.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Schluckspecht braucht deinen Standort, um den nächsten Laden zu finden und die Kompassnadel dorthin auszurichten.</string>
 	<key>UIApplicationSceneManifest</key>

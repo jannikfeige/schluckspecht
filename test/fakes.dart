@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:heading_sensor/heading_sensor.dart';
 import 'package:schluckspecht/src/compass_controller.dart';
 import 'package:schluckspecht/src/models/category.dart';
 import 'package:schluckspecht/src/models/place.dart';
 import 'package:schluckspecht/src/services/overpass.dart';
+import 'package:schluckspecht/src/party/party_api.dart';
 import 'package:schluckspecht/src/services/sources.dart';
+import 'package:schluckspecht/src/shops/assortment.dart';
+import 'package:schluckspecht/src/shops/shop_reports_api.dart';
 
 class FakeLocationSource implements LocationSource {
   FakeLocationSource({this.status = LocationStatus.granted, this.afterRequest});
@@ -122,3 +126,130 @@ CompassController buildController({
   settings: settings ?? MemorySettingsStore(),
   clock: clock,
 );
+
+/// Party-Server-Attrappe: merkt sich Aufrufe, Daten über [state] steuerbar.
+class FakePartyApi implements PartyApi {
+  FakePartyApi({this.configured = true});
+
+  @override
+  final bool configured;
+  PartyState? state;
+  Object? failWith;
+  final List<String> calls = [];
+  final List<(double, double)> statuses = [];
+  void Function()? onChange;
+
+  Party party(String code) => Party(
+    id: 'p1',
+    code: code,
+    name: 'Testparty',
+    endsAt: DateTime.now().add(const Duration(hours: 5)),
+  );
+
+  void _check() {
+    final e = failWith;
+    if (e != null) throw e;
+  }
+
+  @override
+  Future<Party> create(String name, String displayName, String color) async {
+    calls.add('create $name $displayName $color');
+    _check();
+    return party('ABC123');
+  }
+
+  @override
+  Future<Party> join(String code, String displayName, String color) async {
+    calls.add('join $code $displayName');
+    _check();
+    return party(code);
+  }
+
+  @override
+  Future<void> leave(String partyId) async => calls.add('leave');
+
+  @override
+  Future<PartyState?> load(String partyId) async {
+    calls.add('load');
+    _check();
+    return state;
+  }
+
+  @override
+  Future<void> updateStatus(String partyId, double bac, double limit) async =>
+      statuses.add((bac, limit));
+
+  @override
+  Future<void> post(String partyId, String? body, Uint8List? jpeg) async =>
+      calls.add('post $body ${jpeg?.length}');
+
+  @override
+  Future<void> react(String partyId, String postId, String emoji, bool on) async =>
+      calls.add('react $postId $emoji $on');
+
+  @override
+  Future<void> deletePost(String postId) async => calls.add('delete $postId');
+
+  @override
+  Future<void Function()> subscribe(String partyId, void Function() onChange) async {
+    this.onChange = onChange;
+    calls.add('subscribe');
+    return () => calls.add('unsubscribe');
+  }
+}
+
+class FakeShopReportsApi implements ShopReportsApi {
+  FakeShopReportsApi({this.configured = true});
+
+  @override
+  final bool configured;
+  final List<ShopReport> reports = [];
+  final List<String> calls = [];
+
+  @override
+  Future<List<ShopReport>> load(String osmId) async {
+    calls.add('load $osmId');
+    return [...reports];
+  }
+
+  @override
+  Future<void> add(String osmId, DrinkKind kind, String product, int? priceCents) async {
+    calls.add('add $osmId ${kind.name} $product $priceCents');
+    reports.add(
+      ShopReport(
+        id: 'r${reports.length}',
+        kind: kind,
+        product: product,
+        priceCents: priceCents,
+        createdAt: DateTime.now(),
+        confirms: 0,
+        disputes: 0,
+        mine: true,
+        myVote: 0,
+      ),
+    );
+  }
+
+  @override
+  Future<void> vote(String reportId, int vote) async => calls.add('vote $reportId $vote');
+
+  @override
+  Future<void> delete(String reportId) async => calls.add('delete $reportId');
+}
+
+class FakeAreaSearch implements PlaceAreaSearch {
+  final List<String> calls = [];
+  List<Place> places = [];
+
+  @override
+  Future<List<Place>> searchBox(
+    Iterable<PlaceCategory> categories,
+    double south,
+    double west,
+    double north,
+    double east,
+  ) async {
+    calls.add(categories.map((c) => c.id).join(','));
+    return places;
+  }
+}

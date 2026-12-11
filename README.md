@@ -5,8 +5,8 @@
 <h1 align="center">Schluckspecht</h1>
 
 <p align="center">
-  <b>Der Kompass, der immer zum nächsten Getränk zeigt.</b><br>
-  Handy hochhalten, drehen, bis die Nadel grün wird, loslaufen.
+  <b>Kompass, Karte und Promille-Tracker für den Abend.</b><br>
+  Findet den nächsten Späti, zeigt was es dort gibt, behält deine Promille im Blick und bringt dich heim.
 </p>
 
 <p align="center">
@@ -24,33 +24,48 @@
 </p>
 
 <p align="center">
-  <img src="docs/hero.png" width="860" alt="Schluckspecht im Dunkel- und Hellmodus: Kompass mit Peilung, aufgedeckter Laden, Ziel geradeaus">
+  <img src="docs/hero.png" width="900" alt="Vier Reiter: Kompass mit Peilung, Karte mit Läden, Promille-Ring mit Getränken, Party mit Live-Ständen">
+</p>
+
+## Was drin ist
+
+| Reiter | |
+| --- | --- |
+| 🧭 **Kompass** | Nadel zum nächsten Laden, Entfernung, Name hinter Milchglas. Auf Kurs wird alles grün und es vibriert. |
+| 🗺️ **Karte** | Alle Läden in der Umgebung, Filter nach Kategorie. Antippen zeigt die Laden-Details. |
+| ◯ **Promille** | Getränke eintragen, geschätzter Wert als Ring, Prognose, eigenes Limit, Wasser-Tracker, Kurve und frühere Abende. |
+| 👥 **Party** | Party starten, Freunde per Code einladen, live sehen, wo alle ungefähr stehen. Feed mit Fotos und Reaktionen. |
+| 🏠 **Heimweg** | Wann du unter 0,5 und wieder bei 0,0 ‰ bist, Navigation nach Hause, Taxi, Standort teilen, Vertrauensperson, 112. |
+
+**Laden-Details** (aus Karte oder Kompass): Öffnungszeiten und Adresse, dazu das Sortiment aus drei Quellen:
+
+1. **Community:** Nutzer melden, was es gibt und was es kostet. Andere bestätigen („Gibt’s noch“) oder widersprechen; Widerlegtes verschwindet.
+2. **OpenStreetMap:** was dort eingetragen ist (Bier, Wein, Spirituosen, Biermarken der Kneipe).
+3. **Typisch:** Faustregel je Ladentyp, klar als solche markiert.
+
+Mit **Kompass** zeigt die Nadel direkt auf den gewählten Laden statt auf den nächsten.
+
+<p align="center">
+  <img src="docs/details.png" width="460" alt="Laden-Details mit Community-Sortiment und Preisen; Heimweg mit Zeiten und Hilfe">
 </p>
 
 ## So funktioniert's
 
 1. **App öffnen.** Sie sucht in OpenStreetMap den nächsten Späti, Getränkemarkt oder was du willst.
-2. **Drehen.** Der orange Bogen zeigt, wie weit du noch drehen musst. Zeigt das Handy aufs Ziel, wird alles grün und es vibriert.
-3. **Loslaufen.** Die große Zahl zählt die Meter runter. Wie der Laden heißt, bleibt verschwommen, bis du draufdrückst.
+2. **Drehen.** Der orange Bogen zeigt, wie weit du noch drehen musst. Zeigt das Handy aufs Ziel, wird alles grün.
+3. **Loslaufen.** Die große Zahl zählt die Meter runter. Unterwegs trägst du im Reiter „Promille“ ein, was du trinkst.
 
 > **Tipp:** Beim Standort-Dialog **„Genau“** wählen. Mit „Ungefährer Standort“ kann die Position
 > Kilometer danebenliegen; die App warnt dann oben. Spinnt der Kompass, das Handy einmal in einer
 > liegenden 8 schwenken.
 
-## Funktionen
+> **Wichtig:** Der Promillewert ist eine Schätzung (Widmark/Watson), kein Messergebnis. Ob du fahren
+> darfst, entscheidet kein Handy. Für Fahranfänger und alle unter 21 gelten in Deutschland 0,0 ‰.
 
-- **Kompass im Stil von iOS** mit rechtweisend Nord, ruhig geglättet, hell und dunkel nach Systemeinstellung
-- **Entfernung** in Metern oder Fuß: auf die Zahl tippen oder im Kategorie-Sheet umstellen
-- **Name hinter Milchglas**, mit Adresse und Öffnungszeiten nach dem Aufdecken
-- **Route** öffnet Apple Karten (iPhone) oder Google Maps (Android) zu Fuß
-- **Nächster** springt zum zweit-, dritt- … zehntnächsten Laden, falls der erste zu hat
-- **8 Kategorien**: Hauptsache Promille · Spirituosen · Getränkemarkt · Späti & Kiosk · Weinhandlung · Tankstelle · Supermarkt · Kneipe & Bar. Wechseln über den Knopf oben rechts oder per Wischen über den Kompass.
-- Sucht von selbst neu, sobald ein näherer Laden möglich ist; der Umkreis wächst bis 50 km
-- Kein Konto, kein API-Schlüssel, keine Werbung
+## Server (optional)
 
-<p align="center">
-  <img src="docs/sheet.png" width="240" alt="Kategorie-Sheet mit gruppierter Liste und Einheiten-Schalter">
-</p>
+Party-Modus und Community-Sortiment brauchen einen eigenen Supabase-Server; alles andere läuft ohne.
+Einrichtung in 5 Minuten: [docs/server.md](docs/server.md).
 
 ## Installieren
 
@@ -88,7 +103,8 @@ Browser oder Dateimanager erlauben. Fertig.
 flutter pub get
 flutter test
 flutter run                                    # echtes Gerät (Kompass + GPS)
-flutter run -d chrome --dart-define=DEMO=true  # Demo ohne Sensoren
+flutter run -d chrome --dart-define=DEMO=true  # Demo ohne Sensoren und Server
+npm ci --prefix tool/sql_test && npm test --prefix tool/sql_test  # Datenbank-Tests
 flutter build apk --release
 flutter build ios --release --no-codesign      # nur auf macOS
 ```
@@ -102,7 +118,13 @@ Flutter **3.50.2** (stable). Neues Icon: `python3 tool/make_icon.py && dart run 
 | `lib/src/compass_controller.dart` | Zustand: Standort, Richtung, Suche, Auswahl |
 | `lib/src/services/overpass.dart` | OpenStreetMap-Suche mit Server-Fallback und wachsendem Radius |
 | `lib/src/services/ranking.dart` | Sortieren, Duplikate, „muss neu gesucht werden?“ |
-| `lib/src/ui/` | iOS-Oberfläche mit Cupertino-Bausteinen, Kompassrose als CustomPainter |
+| `lib/src/ui/` | Reiter-Gerüst, Kompass-Bildschirm, gemeinsame Bausteine |
+| `lib/src/map/` | Karte mit Filter (flutter_map, OpenStreetMap-Kacheln) |
+| `lib/src/shops/` | Laden-Details: Sortiment aus OSM, Faustregel, Community-Meldungen |
+| `lib/src/tracker/` | Promille-Rechnung (Widmark/Watson, Michaelis-Menten-Abbau), Speicher, Oberfläche, Heimweg |
+| `lib/src/party/` | Party-Modus über Supabase (anonyme Anmeldung, Realtime, Fotos) |
+| `lib/src/backend/` | Server-Konfiguration (`--dart-define`) |
+| `supabase/migrations/` | Datenbank für Party und Sortiment, getestet in `tool/sql_test/` |
 | `packages/heading_sensor/` | eigenes Plugin für die Kompassrichtung (Android: Rotation-Vector + Missweisung, iOS: CoreLocation) |
 | `.github/workflows/build.yml` | Tests → APK (Ubuntu) + IPA (macOS) → Release „latest“ + Branch `builds` |
 
@@ -119,8 +141,10 @@ Repo → *Settings → Secrets and variables → Actions*: `ANDROID_KEYSTORE_BAS
 ## Datenschutz
 
 Die App schickt deinen Standort nur für die Umkreissuche an einen öffentlichen Overpass-Server
-(OpenStreetMap). Es gibt kein Konto, kein Tracking und keine Werbung. Gespeichert werden lokal nur die
-gewählte Kategorie und Einheit.
+(OpenStreetMap); Kartenkacheln kommen von tile.openstreetmap.org. Es gibt kein Konto, kein Tracking und
+keine Werbung. Getränke, Profil und Verlauf bleiben auf dem Gerät. Nur im Party-Modus geht der
+geschätzte Promillewert samt Limit an den eigenen Server, nie die einzelnen Getränke. Sortiments-Meldungen
+sind anonym.
 
 Kartendaten © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL.
 

@@ -28,6 +28,9 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Analyse & Tests
         run: |
           set -o pipefail
@@ -35,6 +38,9 @@ jobs:
             flutter pub get
             flutter analyze
             flutter test
+            # Datenbank-Migrationen (Party, Sortiment) in Postgres im Speicher prüfen
+            npm ci --prefix tool/sql_test --no-audit --no-fund
+            npm test --prefix tool/sql_test
           } 2>&1 | tee test.log
       - uses: actions/upload-artifact@v4
         if: always()
@@ -79,9 +85,15 @@ jobs:
             echo "keyPassword=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
           } > android/key.properties
       - name: APK bauen
+        env:
+          # Server für Party und Sortiments-Meldungen (optional; ohne: Funktionen aus)
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
         run: |
           set -o pipefail
-          flutter build apk --release --build-number=${{ github.run_number }} 2>&1 | tee build-android.log
+          flutter build apk --release --build-number=${{ github.run_number }} \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            2>&1 | tee build-android.log
           cp build/app/outputs/flutter-apk/app-release.apk Schluckspecht.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -110,10 +122,15 @@ jobs:
           channel: stable
           cache: true
       - name: IPA bauen
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
         run: |
           set -o pipefail
           xcodebuild -version | tee build-ios.log
-          flutter build ios --release --no-codesign --build-number=${{ github.run_number }} 2>&1 | tee -a build-ios.log
+          flutter build ios --release --no-codesign --build-number=${{ github.run_number }} \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            2>&1 | tee -a build-ios.log
           rm -rf Payload && mkdir Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
           zip -qry Schluckspecht.ipa Payload

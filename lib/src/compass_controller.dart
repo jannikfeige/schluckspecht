@@ -7,6 +7,7 @@ import 'package:heading_sensor/heading_sensor.dart';
 
 import 'geo.dart';
 import 'models/category.dart';
+import 'models/place.dart';
 import 'services/overpass.dart';
 import 'services/ranking.dart';
 import 'services/sources.dart';
@@ -47,6 +48,9 @@ class CompassController extends ChangeNotifier {
   String? _errorMessage;
   List<RankedPlace> _ranked = const [];
   int _selected = 0;
+
+  /// Auf der Karte gewählter Laden: Die Nadel zeigt dann dorthin statt zum nächsten.
+  Place? _pinned;
   bool _revealed = false;
   bool _preciseLocation = true;
 
@@ -110,7 +114,36 @@ class CompassController extends ChangeNotifier {
   int get selectedIndex => targetCount == 0 ? 0 : _selected.clamp(0, targetCount - 1);
 
   /// Das Ziel, auf das die Nadel zeigt.
-  RankedPlace? get target => targetCount == 0 ? null : _ranked[selectedIndex];
+  RankedPlace? get target {
+    final pin = _pinned;
+    final p = _position;
+    if (pin != null && p != null) {
+      return RankedPlace(
+        place: pin,
+        distance: distanceMeters(p.lat, p.lon, pin.lat, pin.lon),
+        bearing: bearingDegrees(p.lat, p.lon, pin.lat, pin.lon),
+      );
+    }
+    return targetCount == 0 ? null : _ranked[selectedIndex];
+  }
+
+  /// Zeigt die Nadel auf einen bestimmten (z. B. auf der Karte gewählten) Laden?
+  bool get pinned => _pinned != null;
+
+  /// Nadel auf diesen Laden richten. Der Name ist dann schon bekannt.
+  void pin(Place place) {
+    _pinned = place;
+    _revealed = true;
+    _notify();
+  }
+
+  /// Zurück zum jeweils nächsten Laden.
+  void unpin() {
+    if (_pinned == null) return;
+    _pinned = null;
+    _selected = 0;
+    _notify();
+  }
 
   /// Nichts im größten Suchradius gefunden.
   bool get nothingFound => _phase == SearchPhase.done && _ranked.isEmpty;
@@ -188,6 +221,7 @@ class CompassController extends ChangeNotifier {
   Future<void> setCategory(PlaceCategory category) async {
     if (category.id == _category.id) return;
     _category = category;
+    _pinned = null;
     _generation++;
     _searchRecheck?.cancel();
     _result = null;
@@ -228,6 +262,7 @@ class CompassController extends ChangeNotifier {
 
   /// Springt zum nächstweiter entfernten Ziel (und am Ende wieder zum nächsten).
   void nextTarget() {
+    if (_pinned != null) return unpin();
     if (targetCount < 2) return;
     _selected = (selectedIndex + 1) % targetCount;
     _notify();

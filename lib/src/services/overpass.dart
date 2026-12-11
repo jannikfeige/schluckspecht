@@ -95,13 +95,24 @@ abstract interface class PlaceSearch {
   });
 }
 
+/// Sucht alle Orte in einem Kartenausschnitt.
+abstract interface class PlaceAreaSearch {
+  Future<List<Place>> searchBox(
+    Iterable<PlaceCategory> categories,
+    double south,
+    double west,
+    double north,
+    double east,
+  );
+}
+
 /// Die Suche wurde abgebrochen (z. B. Kategorie gewechselt).
 class SearchCancelled implements Exception {
   const SearchCancelled();
 }
 
 /// Fragt OpenStreetMap-Daten über die Overpass-API ab (kein API-Key nötig).
-class OverpassClient implements PlaceSearch {
+class OverpassClient implements PlaceSearch, PlaceAreaSearch {
   OverpassClient({
     http.Client? client,
     List<Uri>? endpoints,
@@ -149,14 +160,34 @@ class OverpassClient implements PlaceSearch {
   /// Server den (teuren) Umkreis nur einmal pro Schlüssel durchsucht.
   static String buildQuery(PlaceCategory category, double lat, double lon, int radius) {
     final around = '(around:$radius,${lat.toStringAsFixed(6)},${lon.toStringAsFixed(6)})';
+    return _query(category.selectors, around);
+  }
+
+  /// Abfrage für einen Kartenausschnitt (Süd, West, Nord, Ost) mit allen
+  /// Selektoren der gewählten Kategorien.
+  static String buildBoxQuery(
+    Iterable<PlaceCategory> categories,
+    double south,
+    double west,
+    double north,
+    double east,
+  ) {
+    String f(double v) => v.toStringAsFixed(5);
+    final box = '(${f(south)},${f(west)},${f(north)},${f(east)})';
+    final selectors = <String>{for (final c in categories) ...c.selectors};
+    return _query(selectors, box, limit: 400);
+  }
+
+  static String _query(Iterable<String> selectors, String area, {int? limit}) {
     final byKey = <String, List<String>>{};
     final other = <String>[];
-    for (final s in category.selectors) {
+    for (final s in selectors) {
       final m = _selector.firstMatch(s);
       if (m == null) {
         other.add(s);
       } else {
-        byKey.putIfAbsent(m.group(1)!, () => []).add(m.group(2)!);
+        final values = byKey.putIfAbsent(m.group(1)!, () => []);
+        if (!values.contains(m.group(2)!)) values.add(m.group(2)!);
       }
     }
     final filters = [
@@ -164,8 +195,9 @@ class OverpassClient implements PlaceSearch {
         value.length == 1 ? '["$key"="${value.single}"]' : '["$key"~"^(${value.join('|')})\$"]',
       ...other,
     ];
-    final statements = filters.map((f) => '  nwr$f$around;').join('\n');
-    return '[out:json][timeout:15];\n(\n$statements\n);\nout center tags qt;';
+    final statements = filters.map((f) => '  nwr$f$area;').join('\n');
+    final out = limit == null ? 'out center tags qt;' : 'out center tags qt $limit;';
+    return '[out:json][timeout:15];\n(\n$statements\n);\n$out';
   }
 
   /// Parst eine Overpass-JSON-Antwort.
@@ -210,8 +242,21 @@ class OverpassClient implements PlaceSearch {
     int radius, {
     bool Function()? isCancelled,
   }) {
+    return _fetchQuery(buildQuery(category, lat, lon, radius), isCancelled: isCancelled);
+  }
+
+  /// Alle Orte der Kategorien im Kartenausschnitt.
+  @override
+  Future<List<Place>> searchBox(
+    Iterable<PlaceCategory> categories,
+    double south,
+    double west,
+    double north,
+    double east,
+  ) => _fetchQuery(buildBoxQuery(categories, south, west, north, east));
+
+  Future<List<Place>> _fetchQuery(String query, {bool Function()? isCancelled}) {
     if (isCancelled?.call() ?? false) return Future.error(const SearchCancelled());
-    final query = buildQuery(category, lat, lon, radius);
     final order = [for (var i = 0; i < endpoints.length; i++) (_preferred + i) % endpoints.length];
     final done = Completer<List<Place>>();
     var started = 0;

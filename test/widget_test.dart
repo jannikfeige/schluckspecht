@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:schluckspecht/src/app.dart';
+import 'package:schluckspecht/src/party/party_controller.dart';
+import 'package:schluckspecht/src/tracker/tracker_controller.dart';
+import 'package:schluckspecht/src/tracker/tracker_model.dart';
 import 'package:schluckspecht/src/ui/compass_dial.dart';
 import 'package:schluckspecht/src/services/sources.dart';
 
@@ -34,7 +37,19 @@ void main() {
     final heading = FakeHeadingSource();
     final controller = buildController(location: loc, heading: heading);
     addTearDown(controller.dispose);
-    await tester.pumpWidget(SchluckspechtApp(controller: controller));
+    final tracker = TrackerController(storage: MemoryTrackerStorage());
+    final party = PartyController(api: FakePartyApi(), store: MemoryPartyLocalStore());
+    addTearDown(tracker.dispose);
+    addTearDown(party.dispose);
+    await tester.pumpWidget(
+      SchluckspechtApp(
+        controller: controller,
+        tracker: tracker,
+        party: party,
+        reports: FakeShopReportsApi(),
+        areaSearch: FakeAreaSearch(),
+      ),
+    );
     await tester.pump();
     return (loc, heading);
   }
@@ -96,7 +111,7 @@ void main() {
     final (location, heading) = await pumpApp(tester);
     location.emit(0, 0);
     await tester.pump();
-    await tester.tap(find.text('Promille'));
+    await tester.tap(find.text('Promille').first); // Kopf, nicht der Reiter
     await frames(tester);
     expect(find.text('Wohin soll die Nadel zeigen?'), findsOneWidget);
     await tester.tap(find.text('Tankstelle'));
@@ -112,7 +127,7 @@ void main() {
     heading.emit(0);
     await tester.pump();
     await frames(tester);
-    await tester.tap(find.text('Promille'));
+    await tester.tap(find.text('Promille').first); // Kopf, nicht der Reiter
     await frames(tester);
     await tester.tap(find.text('Fuß'));
     await frames(tester);

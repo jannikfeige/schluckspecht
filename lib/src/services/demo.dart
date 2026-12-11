@@ -64,7 +64,7 @@ class DemoHeadingSource implements HeadingSource {
   Future<void> updateLocation(GeoPoint point) async {}
 }
 
-class DemoPlaceSearch implements PlaceSearch {
+class DemoPlaceSearch implements PlaceSearch, PlaceAreaSearch {
   const DemoPlaceSearch();
 
   @override
@@ -100,5 +100,61 @@ class DemoPlaceSearch implements PlaceSearch {
         at('4', 600, 520, {'name': 'Weinkontor Morgenrot', 'shop': 'wine'}),
       ],
     );
+  }
+
+  @override
+  Future<List<Place>> searchBox(
+    Iterable<PlaceCategory> categories,
+    double south,
+    double west,
+    double north,
+    double east,
+  ) async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    const lat = 52.52;
+    const lon = 13.405;
+    Place at(String id, double dNorth, double dEast, Map<String, String> tags) => Place(
+      id: 'node/$id',
+      lat: lat + dNorth / 111320,
+      lon: lon + dEast / (111320 * math.cos(lat * math.pi / 180)),
+      tags: tags,
+    );
+    final all = [
+      at('1', -12, 125, {
+        'name': 'Späti Sonnenschein',
+        'shop': 'convenience',
+        'addr:street': 'Rosenthaler Straße',
+        'addr:housenumber': '12',
+        'opening_hours': 'Mo-Su 10:00-04:00',
+        'drink:beer': 'yes',
+        'drink:wine': 'yes',
+      }),
+      at('2', 210, -90, {
+        'name': 'Spirituosen Kornblume',
+        'shop': 'alcohol',
+        'drink:spirits': 'yes',
+      }),
+      at('3', -340, -260, {'shop': 'kiosk'}),
+      at('4', 600, 520, {'name': 'Weinkontor Morgenrot', 'shop': 'wine'}),
+      at('5', -520, 410, {'name': 'Getränke Hoffmann', 'shop': 'beverages'}),
+      at('6', 380, -470, {
+        'name': 'Zum Goldenen Hahn',
+        'amenity': 'pub',
+        'brewery': 'Augustiner;Berliner Kindl',
+      }),
+      at('7', -150, -620, {'name': 'Aral', 'amenity': 'fuel', 'opening_hours': '24/7'}),
+      at('8', 720, -60, {'name': 'Kiez-Späti', 'shop': 'convenience'}),
+      at('9', -760, -180, {'name': 'Biergarten am Kanal', 'amenity': 'biergarten'}),
+      at('10', 90, 780, {'name': 'Bio-Markt', 'shop': 'supermarket'}),
+    ];
+    final wanted = {for (final c in categories) ...c.selectors};
+    bool matches(Place p) => wanted.any((s) {
+      final m = RegExp(r'^\["([^"]+)"="([^"]+)"\]$').firstMatch(s);
+      return m != null && p.tags[m.group(1)!] == m.group(2);
+    });
+    return [
+      for (final p in all)
+        if (matches(p) && p.lat >= south && p.lat <= north && p.lon >= west && p.lon <= east) p,
+    ];
   }
 }

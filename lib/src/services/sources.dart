@@ -210,9 +210,13 @@ class SensorHeadingSource implements HeadingSource {
 
 /// Einstellungen über shared_preferences.
 class PrefsSettingsStore implements SettingsStore {
-  PrefsSettingsStore({SharedPreferencesAsync? prefs}) : _prefs = prefs ?? SharedPreferencesAsync();
+  PrefsSettingsStore({SharedPreferencesAsync? prefs}) : _injected = prefs;
 
-  final SharedPreferencesAsync _prefs;
+  final SharedPreferencesAsync? _injected;
+  SharedPreferencesAsync? _lazy;
+
+  // Erst beim Zugriff anlegen: wirft ohne Plattform-Plugin (Tests).
+  SharedPreferencesAsync get _prefs => _injected ?? (_lazy ??= SharedPreferencesAsync());
 
   static const _categoryKey = 'category';
   static const _unitKey = 'unit';
