@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/hero.png" width="900" alt="Vier Reiter: Kompass mit Peilung, Karte mit Läden, Promille-Ring mit Getränken, Party mit Live-Ständen">
+  <img src="docs/hero.png" width="900" alt="Kompass und Promille-Reiter, jeweils im hellen und im dunklen Modus">
 </p>
 
 ## Was drin ist
@@ -50,8 +50,28 @@ Eine Akzentfarbe (Bernstein) nur für Hauptaktionen und den gewählten Reiter.
 Mit **Kompass** zeigt die Nadel direkt auf den gewählten Laden statt auf den nächsten.
 
 <p align="center">
-  <img src="docs/details.png" width="460" alt="Laden-Details mit Community-Sortiment und Preisen; Sheet „Was trinkst du?“ aus Liquid Glass">
+  <img src="docs/details.png" width="900" alt="Laden-Details und Sheet „Was trinkst du?“, jeweils hell und dunkel">
 </p>
+
+## Hell und dunkel
+
+Die App folgt der Einstellung des iPhones (*Einstellungen → Anzeige & Helligkeit*: Hell, Dunkel
+oder Automatisch). Jeder Reiter, jedes Sheet und die Karte gibt es in beiden Varianten:
+
+<table>
+  <tr>
+    <td align="center"><b>Kompass</b><br><img src="docs/mode-kompass.png" width="380" alt="Kompass hell und dunkel"></td>
+    <td align="center"><b>Karte</b><br><img src="docs/mode-karte.png" width="380" alt="Karte hell und dunkel"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Promille</b><br><img src="docs/mode-promille.png" width="380" alt="Promille hell und dunkel"></td>
+    <td align="center"><b>Party</b><br><img src="docs/mode-party.png" width="380" alt="Party hell und dunkel"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Heimweg</b><br><img src="docs/mode-heimweg.png" width="380" alt="Heimweg hell und dunkel"></td>
+    <td align="center"><b>Jeweils links hell, rechts dunkel.</b><br>Bei „Kontrast erhöhen“ werden die Glasflächen deckend.</td>
+  </tr>
+</table>
 
 ## So funktioniert's
 
