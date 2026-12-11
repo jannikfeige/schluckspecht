@@ -219,7 +219,7 @@ MemoryTrackerStorage demoTrackerStorage() {
       age: 27,
       limit: 0.8,
       homeAddress: 'Kastanienallee 12, Berlin',
-      contactName: 'Lena',
+      contactName: 'Leonie',
       contactPhone: '+49 151 2345678',
     ),
     evening: Evening.start(now - 150 * min),
