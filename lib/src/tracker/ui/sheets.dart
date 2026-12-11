@@ -40,7 +40,7 @@ class SheetBar extends StatelessWidget implements ObstructingPreferredSizeWidget
   Widget build(BuildContext context) {
     return CupertinoNavigationBar(
       automaticallyImplyLeading: false,
-      backgroundColor: resolved(context, CupertinoColors.systemGroupedBackground),
+      backgroundColor: resolved(context, AppColors.background),
       border: null,
       leading: onCancel == null
           ? null
@@ -134,10 +134,10 @@ class _AddDrinkSheetState extends State<_AddDrinkSheet> {
   @override
   Widget build(BuildContext context) {
     final water = _def.abv == 0;
-    final accent = resolved(context, CupertinoColors.systemMint);
+    final accent = resolved(context, AppColors.accent);
     final secondary = resolved(context, AppColors.secondaryLabel);
     return CupertinoPageScaffold(
-      backgroundColor: resolved(context, CupertinoColors.systemGroupedBackground),
+      backgroundColor: resolved(context, AppColors.background),
       navigationBar: SheetBar(
         title: 'Was trinkst du?',
         onCancel: () => Navigator.of(context).pop(),
@@ -193,10 +193,9 @@ class _AddDrinkSheetState extends State<_AddDrinkSheet> {
               runSpacing: 8,
               children: [
                 for (final m in kDurations)
-                  _Chip(
+                  AppChip(
                     label: '$m min',
                     selected: m == _duration,
-                    accent: accent,
                     onTap: () => setState(() => _duration = m),
                   ),
               ],
@@ -265,9 +264,7 @@ class _DrinkOption extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           decoration: ShapeDecoration(
-            color: selected
-                ? accent.withValues(alpha: 0.16)
-                : resolved(context, CupertinoColors.secondarySystemGroupedBackground),
+            color: selected ? accent.withValues(alpha: 0.16) : resolved(context, AppColors.card),
             shape: RoundedSuperellipseBorder(
               borderRadius: const BorderRadius.all(Radius.circular(12)),
               side: BorderSide(color: selected ? accent : const Color(0x00000000), width: 2),
@@ -289,41 +286,6 @@ class _DrinkOption extends StatelessWidget {
                 style: AppText.caption.copyWith(color: resolved(context, AppColors.secondaryLabel)),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({
-    required this.label,
-    required this.selected,
-    required this.accent,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final Color accent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: CupertinoButton(
-        sizeStyle: CupertinoButtonSize.small,
-        color: selected ? accent : resolved(context, CupertinoColors.tertiarySystemFill),
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
-        onPressed: onTap,
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected ? CupertinoColors.black : resolved(context, AppColors.label),
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
           ),
         ),
       ),
@@ -473,7 +435,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     final number = const TextInputType.numberWithOptions(decimal: true);
     final secondary = resolved(context, AppColors.secondaryLabel);
     return CupertinoPageScaffold(
-      backgroundColor: resolved(context, CupertinoColors.systemGroupedBackground),
+      backgroundColor: resolved(context, AppColors.background),
       navigationBar: SheetBar(
         title: widget.first ? 'Willkommen' : 'Profil',
         onCancel: widget.first ? null : () => Navigator.of(context).pop(),
@@ -521,9 +483,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Text(
                 _error!,
-                style: AppText.footnote.copyWith(
-                  color: resolved(context, CupertinoColors.systemRed),
-                ),
+                style: AppText.footnote.copyWith(color: resolved(context, AppColors.danger)),
               ),
             ),
           const GroupFooter('Mit Größe und Alter wird die Schätzung genauer.'),

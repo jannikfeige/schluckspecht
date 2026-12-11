@@ -129,12 +129,12 @@ class _PromillePageState extends State<PromillePage> {
       builder: (context, _) {
         final c = _t.compute();
         return CupertinoPageScaffold(
-          backgroundColor: resolved(context, CupertinoColors.systemGroupedBackground),
+          backgroundColor: resolved(context, AppColors.background),
           child: CustomScrollView(
             slivers: [
               CupertinoSliverNavigationBar(
                 largeTitle: const Text('Dein Stand'),
-                backgroundColor: resolved(context, CupertinoColors.systemGroupedBackground),
+                backgroundColor: resolved(context, AppColors.background),
                 border: null,
                 trailing: _t.profile == null
                     ? null
@@ -189,19 +189,15 @@ class _PromillePageState extends State<PromillePage> {
       const SizedBox(height: 16),
       SizedBox(
         width: double.infinity,
-        child: CupertinoButton(
-          color: color,
-          borderRadius: const BorderRadius.all(Radius.circular(14)),
+        // Hauptaktion wie überall: gefüllt in Bernstein.
+        child: CupertinoButton.filled(
           onPressed: _addDrink,
           child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(CupertinoIcons.plus, color: CupertinoColors.black, size: 20),
+              Icon(CupertinoIcons.plus, size: 20),
               SizedBox(width: 6),
-              Text(
-                'Getränk eintragen',
-                style: TextStyle(color: CupertinoColors.black, fontWeight: FontWeight.w600),
-              ),
+              Text('Getränk eintragen'),
             ],
           ),
         ),
@@ -224,7 +220,7 @@ class _PromillePageState extends State<PromillePage> {
                 height: 8,
                 child: Stack(
                   children: [
-                    Container(color: resolved(context, CupertinoColors.tertiarySystemFill)),
+                    Container(color: resolved(context, AppColors.fill)),
                     FractionallySizedBox(
                       widthFactor: (c.bac / c.limit).clamp(0.0, 1.0),
                       child: Container(color: color),
@@ -272,7 +268,7 @@ class _PromillePageState extends State<PromillePage> {
           children: [
             ActionRow(
               icon: CupertinoIcons.chart_bar_alt_fill,
-              iconColor: CupertinoColors.systemMint,
+              iconColor: AppColors.accent,
               title: 'Promillekurve und frühere Abende',
               subtitle: 'Höchstwert heute ${formatPermille(c.eveningPeak)} ‰',
               onTap: () => Navigator.of(context).push(
@@ -287,7 +283,7 @@ class _PromillePageState extends State<PromillePage> {
               CupertinoListTile(
                 title: Text(
                   'Abend beenden',
-                  style: TextStyle(color: resolved(context, CupertinoColors.systemRed)),
+                  style: TextStyle(color: resolved(context, AppColors.danger)),
                 ),
                 onTap: _endEvening,
               ),
@@ -305,22 +301,22 @@ class _PromillePageState extends State<PromillePage> {
     final level = c.level;
     String? strong;
     String? text;
-    Color color = CupertinoColors.systemBlue;
+    Color color = AppColors.accent;
     var water = false;
     if (level == Level.over) {
       strong = 'Über deinem Limit.';
       text = 'Gönn dir jetzt ein Wasser.';
-      color = CupertinoColors.systemRed;
+      color = AppColors.danger;
       water = true;
     } else if (c.peak.bac >= c.limit && c.peak.t > c.now) {
       text =
           'Mit dem, was du schon getrunken hast, kommst du auf etwa '
           '${formatPermille(c.peak.bac)} ‰.';
-      color = CupertinoColors.systemOrange;
+      color = AppColors.warning;
     } else if (level == Level.warn) {
       strong = 'Fast an deinem Limit.';
       text = 'Lass dir mit dem nächsten Drink Zeit.';
-      color = CupertinoColors.systemOrange;
+      color = AppColors.warning;
     } else if (c.sinceWater >= 2) {
       text = 'Zwei Drinks seit dem letzten Wasser.';
       strong = 'Zeit für ein Glas.';
@@ -386,11 +382,7 @@ class _Welcome extends StatelessWidget {
       padding: const EdgeInsets.only(top: 40),
       child: Column(
         children: [
-          Icon(
-            CupertinoIcons.gauge,
-            size: 64,
-            color: resolved(context, CupertinoColors.systemMint),
-          ),
+          Icon(CupertinoIcons.gauge, size: 64, color: resolved(context, AppColors.accent)),
           const SizedBox(height: 16),
           const Text('Promille im Blick', style: AppText.title2, textAlign: TextAlign.center),
           const SizedBox(height: 8),
@@ -464,7 +456,7 @@ class _WaterRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final target = ((c.alcoholic.length + 1) ~/ 2).clamp(1, 8);
     final dots = (c.water.length > target ? c.water.length : target).clamp(1, 8);
-    final cyan = resolved(context, CupertinoColors.systemCyan);
+    final cyan = resolved(context, AppColors.accent);
     return Row(
       children: [
         GlassIcon(waterDrink, size: 30),
@@ -578,11 +570,11 @@ class HistoryPage extends StatelessWidget {
         final archive = tracker.archive.reversed.toList();
         final secondary = resolved(context, AppColors.secondaryLabel);
         return CupertinoPageScaffold(
-          backgroundColor: resolved(context, CupertinoColors.systemGroupedBackground),
+          backgroundColor: resolved(context, AppColors.background),
           navigationBar: CupertinoNavigationBar(
             middle: const Text('Verlauf'),
             previousPageTitle: 'Dein Stand',
-            backgroundColor: resolved(context, CupertinoColors.systemGroupedBackground),
+            backgroundColor: resolved(context, AppColors.background),
             border: null,
           ),
           child: SafeArea(

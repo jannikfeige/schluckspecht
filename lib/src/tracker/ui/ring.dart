@@ -20,7 +20,7 @@ class PromilleRing extends StatelessWidget {
   Widget build(BuildContext context) {
     final level = levelOf(bac, limit);
     final color = resolved(context, levelColor(level));
-    final red = resolved(context, CupertinoColors.systemRed);
+    final red = resolved(context, AppColors.danger);
     final ratio = limit <= 0 ? 0.0 : bac / limit;
     return Semantics(
       label: 'Geschätzt ${formatPermille(bac)} Promille, Limit ${formatPermille(limit)} Promille',
@@ -45,12 +45,7 @@ class PromilleRing extends StatelessWidget {
                       children: [
                         Text(
                           formatPermille(bac),
-                          style: TextStyle(
-                            fontSize: size * 0.25,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -1,
-                            fontFeatures: tabularFigures,
-                          ),
+                          style: numeralStyle(size * 0.27, resolved(context, AppColors.label)),
                         ),
                         Text(
                           '‰',

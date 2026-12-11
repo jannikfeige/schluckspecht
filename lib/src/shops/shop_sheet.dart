@@ -170,10 +170,10 @@ class _ShopSheetState extends State<_ShopSheet> {
     ].join(', ');
 
     return CupertinoPageScaffold(
-      backgroundColor: resolved(context, CupertinoColors.systemGroupedBackground),
+      backgroundColor: resolved(context, AppColors.background),
       navigationBar: CupertinoNavigationBar(
         automaticallyImplyLeading: false,
-        backgroundColor: resolved(context, CupertinoColors.systemGroupedBackground),
+        backgroundColor: resolved(context, AppColors.background),
         border: null,
         trailing: CupertinoButton(
           padding: EdgeInsets.zero,
@@ -379,7 +379,7 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: resolved(context, CupertinoColors.tertiarySystemFill),
+        color: resolved(context, AppColors.fill),
         shape: const StadiumBorder(),
       ),
       child: Padding(
@@ -540,7 +540,7 @@ class _ReportSheetState extends State<_ReportSheet> {
   Widget build(BuildContext context) {
     final secondary = resolved(context, AppColors.secondaryLabel);
     return CupertinoPageScaffold(
-      backgroundColor: resolved(context, CupertinoColors.systemGroupedBackground),
+      backgroundColor: resolved(context, AppColors.background),
       navigationBar: SheetBar(
         title: 'Melden',
         onCancel: () => Navigator.of(context).pop(),
@@ -561,21 +561,10 @@ class _ReportSheetState extends State<_ReportSheet> {
             runSpacing: 8,
             children: [
               for (final k in DrinkKind.values)
-                CupertinoButton(
-                  sizeStyle: CupertinoButtonSize.small,
-                  color: k == _kind
-                      ? resolved(context, AppColors.accent)
-                      : resolved(context, CupertinoColors.tertiarySystemFill),
-                  borderRadius: const BorderRadius.all(Radius.circular(18)),
-                  onPressed: () => setState(() => _kind = k),
-                  child: Text(
-                    '${k.emoji} ${k.label}',
-                    style: TextStyle(
-                      color: k == _kind
-                          ? CupertinoColors.white
-                          : resolved(context, AppColors.label),
-                    ),
-                  ),
+                AppChip(
+                  label: '${k.emoji} ${k.label}',
+                  selected: k == _kind,
+                  onTap: () => setState(() => _kind = k),
                 ),
             ],
           ),
@@ -597,15 +586,10 @@ class _ReportSheetState extends State<_ReportSheet> {
             runSpacing: 6,
             children: [
               for (final s in kProductSuggestions[_kind] ?? const <String>[])
-                CupertinoButton(
-                  sizeStyle: CupertinoButtonSize.small,
-                  color: resolved(context, CupertinoColors.tertiarySystemFill),
-                  borderRadius: const BorderRadius.all(Radius.circular(14)),
-                  onPressed: () => setState(() => _product.text = s),
-                  child: Text(
-                    s,
-                    style: TextStyle(color: resolved(context, AppColors.label), fontSize: 14),
-                  ),
+                AppChip(
+                  label: s,
+                  selected: _product.text == s,
+                  onTap: () => setState(() => _product.text = s),
                 ),
             ],
           ),
@@ -627,9 +611,7 @@ class _ReportSheetState extends State<_ReportSheet> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Text(
                 _error!,
-                style: AppText.footnote.copyWith(
-                  color: resolved(context, CupertinoColors.systemRed),
-                ),
+                style: AppText.footnote.copyWith(color: resolved(context, AppColors.danger)),
               ),
             ),
           const GroupFooter('Meldungen sind für alle sichtbar, aber anonym.'),

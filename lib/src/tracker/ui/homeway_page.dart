@@ -129,12 +129,12 @@ class _HomewayPageState extends State<HomewayPage> {
             ? 'jetzt'
             : 'ca. ${relDayText(t, c.now)}';
         return CupertinoPageScaffold(
-          backgroundColor: resolved(context, CupertinoColors.systemGroupedBackground),
+          backgroundColor: resolved(context, AppColors.background),
           child: CustomScrollView(
             slivers: [
               CupertinoSliverNavigationBar(
                 largeTitle: const Text('Heimweg'),
-                backgroundColor: resolved(context, CupertinoColors.systemGroupedBackground),
+                backgroundColor: resolved(context, AppColors.background),
                 border: null,
               ),
               SliverSafeArea(
@@ -172,7 +172,7 @@ class _HomewayPageState extends State<HomewayPage> {
                           children: [
                             ActionRow(
                               icon: CupertinoIcons.house_fill,
-                              iconColor: CupertinoColors.systemGreen,
+                              iconColor: AppColors.accent,
                               title: 'Nach Hause navigieren',
                               subtitle: (p?.homeAddress ?? '').isEmpty
                                   ? 'Adresse im Profil hinterlegen'
@@ -182,7 +182,7 @@ class _HomewayPageState extends State<HomewayPage> {
                             const RowDivider(indent: 58),
                             ActionRow(
                               icon: CupertinoIcons.car_fill,
-                              iconColor: CupertinoColors.systemYellow,
+                              iconColor: AppColors.accent,
                               title: 'Taxi in der Nähe',
                               subtitle: 'Öffnet Karten',
                               onTap: _taxi,
@@ -190,7 +190,7 @@ class _HomewayPageState extends State<HomewayPage> {
                             const RowDivider(indent: 58),
                             ActionRow(
                               icon: CupertinoIcons.location_fill,
-                              iconColor: CupertinoColors.systemBlue,
+                              iconColor: AppColors.accent,
                               title: 'Standort teilen',
                               subtitle: 'Schick jemandem, wo du gerade bist',
                               onTap: _shareLocation,
@@ -199,7 +199,7 @@ class _HomewayPageState extends State<HomewayPage> {
                             const RowDivider(indent: 58),
                             ActionRow(
                               icon: CupertinoIcons.phone_fill,
-                              iconColor: CupertinoColors.systemMint,
+                              iconColor: AppColors.accent,
                               title: (p?.contactName ?? '').isEmpty
                                   ? 'Vertrauensperson anrufen'
                                   : '${p!.contactName} anrufen',
@@ -219,7 +219,7 @@ class _HomewayPageState extends State<HomewayPage> {
                           onPressed: () => _call('112'),
                           child: Text(
                             'Im Notfall: 112',
-                            style: TextStyle(color: resolved(context, CupertinoColors.systemRed)),
+                            style: TextStyle(color: resolved(context, AppColors.danger)),
                           ),
                         ),
                       ),

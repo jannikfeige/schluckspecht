@@ -162,7 +162,7 @@ class _PartyPageState extends State<PartyPage> {
       builder: (context, _) {
         final data = _p.data;
         final inParty = _p.inParty && data != null;
-        final bg = resolved(context, CupertinoColors.systemGroupedBackground);
+        final bg = resolved(context, AppColors.background);
         return CupertinoPageScaffold(
           backgroundColor: bg,
           child: CustomScrollView(
@@ -348,7 +348,7 @@ class _PartyPageState extends State<PartyPage> {
         child: CupertinoListTile(
           title: Text(
             'Party verlassen',
-            style: TextStyle(color: resolved(context, CupertinoColors.systemRed)),
+            style: TextStyle(color: resolved(context, AppColors.danger)),
           ),
           onTap: _leave,
         ),
@@ -380,11 +380,7 @@ class _EmptyState extends StatelessWidget {
       padding: const EdgeInsets.only(top: 32),
       child: Column(
         children: [
-          Icon(
-            CupertinoIcons.person_2_fill,
-            size: 64,
-            color: resolved(context, CupertinoColors.systemMint),
-          ),
+          Icon(CupertinoIcons.person_2_fill, size: 64, color: resolved(context, AppColors.accent)),
           const SizedBox(height: 16),
           const Text('Gemeinsam unterwegs', style: AppText.title2),
           const SizedBox(height: 8),
@@ -473,10 +469,7 @@ class _Avatar extends StatelessWidget {
       decoration: BoxDecoration(
         color: m == null ? CupertinoColors.systemGrey : hexColor(m.color),
         shape: BoxShape.circle,
-        border: Border.all(
-          color: resolved(context, CupertinoColors.systemGroupedBackground),
-          width: 2,
-        ),
+        border: Border.all(color: resolved(context, AppColors.background), width: 2),
       ),
       child: Text(
         initial,
@@ -542,7 +535,7 @@ class _MemberRow extends StatelessWidget {
                       height: 5,
                       child: Stack(
                         children: [
-                          Container(color: resolved(context, CupertinoColors.tertiarySystemFill)),
+                          Container(color: resolved(context, AppColors.fill)),
                           FractionallySizedBox(
                             widthFactor: member.limit <= 0
                                 ? 0
@@ -646,8 +639,8 @@ class _PostCard extends StatelessWidget {
                       child: CupertinoButton(
                         sizeStyle: CupertinoButtonSize.small,
                         color: pressed
-                            ? resolved(context, CupertinoColors.systemMint).withValues(alpha: 0.25)
-                            : resolved(context, CupertinoColors.tertiarySystemFill),
+                            ? resolved(context, AppColors.accent).withValues(alpha: 0.22)
+                            : resolved(context, AppColors.fill),
                         borderRadius: const BorderRadius.all(Radius.circular(16)),
                         onPressed: () => onReact(emoji, !pressed),
                         child: Text(
@@ -741,7 +734,7 @@ class _PartySheetState extends State<_PartySheet> {
   @override
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
-      backgroundColor: resolved(context, CupertinoColors.systemGroupedBackground),
+      backgroundColor: resolved(context, AppColors.background),
       navigationBar: SheetBar(
         title: widget.start ? 'Party starten' : 'Party beitreten',
         onCancel: () => Navigator.of(context).pop(),
@@ -801,9 +794,7 @@ class _PartySheetState extends State<_PartySheet> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Text(
                 _error!,
-                style: AppText.footnote.copyWith(
-                  color: resolved(context, CupertinoColors.systemRed),
-                ),
+                style: AppText.footnote.copyWith(color: resolved(context, AppColors.danger)),
               ),
             ),
           const GroupHeader('Deine Farbe'),

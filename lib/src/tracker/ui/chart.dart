@@ -45,12 +45,12 @@ class PromilleChart extends StatelessWidget {
         child: CustomPaint(
           painter: _ChartPainter(
             snapshot: s,
-            curve: resolved(context, CupertinoColors.systemMint),
-            limit: resolved(context, CupertinoColors.systemOrange),
+            curve: resolved(context, AppColors.accent),
+            limit: resolved(context, AppColors.danger),
             grid: resolved(context, AppColors.separator),
             axis: resolved(context, AppColors.secondaryLabel),
             now: resolved(context, AppColors.tertiaryLabel),
-            background: resolved(context, CupertinoColors.secondarySystemGroupedBackground),
+            background: resolved(context, AppColors.card),
           ),
         ),
       ),

@@ -242,7 +242,6 @@ class _MapPageState extends State<MapPage> {
   @override
   Widget build(BuildContext context) {
     final dark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
-    final accent = resolved(context, AppColors.accent);
     final me = _me;
     return CupertinoPageScaffold(
       child: ListenableBuilder(
@@ -320,10 +319,10 @@ class _MapPageState extends State<MapPage> {
                             for (final c in kCategories)
                               Padding(
                                 padding: const EdgeInsets.only(right: 8),
-                                child: _FilterChip(
+                                child: AppChip(
+                                  floating: true,
                                   label: '${c.emoji} ${c.shortLabel}',
                                   selected: _shops.selected.contains(c.id),
-                                  accent: accent,
                                   onTap: () {
                                     HapticFeedback.selectionClick();
                                     _shops.toggle(c.id);
@@ -356,10 +355,7 @@ class _MapPageState extends State<MapPage> {
                   ),
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
-                      color: resolved(
-                        context,
-                        CupertinoColors.secondarySystemGroupedBackground,
-                      ).withValues(alpha: 0.85),
+                      color: resolved(context, AppColors.card).withValues(alpha: 0.85),
                       shape: const StadiumBorder(),
                     ),
                     child: Padding(
@@ -392,52 +388,6 @@ class _MapPageState extends State<MapPage> {
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.accent,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final Color accent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          alignment: Alignment.center,
-          decoration: ShapeDecoration(
-            color: selected
-                ? accent
-                : resolved(context, CupertinoColors.secondarySystemGroupedBackground),
-            shape: const StadiumBorder(),
-            shadows: const [
-              BoxShadow(color: Color(0x26000000), blurRadius: 8, offset: Offset(0, 2)),
-            ],
-          ),
-          child: Text(
-            label,
-            style: AppText.subheadline.copyWith(
-              fontWeight: FontWeight.w600,
-              color: selected ? CupertinoColors.white : resolved(context, AppColors.label),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _StatusPill extends StatelessWidget {
   const _StatusPill({required this.shops, required this.onRetry});
 
@@ -461,10 +411,7 @@ class _StatusPill extends StatelessWidget {
         onTap: tap,
         child: DecoratedBox(
           decoration: ShapeDecoration(
-            color: resolved(
-              context,
-              CupertinoColors.secondarySystemGroupedBackground,
-            ).withValues(alpha: 0.94),
+            color: resolved(context, AppColors.card).withValues(alpha: 0.94),
             shape: const StadiumBorder(),
             shadows: const [
               BoxShadow(color: Color(0x26000000), blurRadius: 8, offset: Offset(0, 2)),
@@ -507,7 +454,7 @@ class _ShopPin extends StatelessWidget {
         child: Container(
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: resolved(context, CupertinoColors.systemBackground),
+            color: resolved(context, AppColors.card),
             shape: BoxShape.circle,
             border: Border.all(color: resolved(context, AppColors.accent), width: 2.5),
             boxShadow: const [
@@ -559,13 +506,13 @@ class _RoundButton extends StatelessWidget {
           width: 48,
           height: 48,
           decoration: ShapeDecoration(
-            color: resolved(context, CupertinoColors.secondarySystemGroupedBackground),
+            color: resolved(context, AppColors.card),
             shape: continuousCorners(12),
             shadows: const [
               BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 3)),
             ],
           ),
-          child: Icon(icon, color: resolved(context, CupertinoColors.systemBlue)),
+          child: Icon(icon, color: resolved(context, AppColors.accent)),
         ),
       ),
     );

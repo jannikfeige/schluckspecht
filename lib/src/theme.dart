@@ -2,25 +2,37 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Farben nach Apples Systempalette. Alle passen sich Hell/Dunkel und
 /// „Kontrast erhöhen“ an; vor dem Malen mit [resolve] auflösen.
+///
+/// Regel für die ganze App: drei Signalfarben, sonst nur System-Grautöne.
+/// - [accent] (Bernstein): alles Antippbare, Hervorhebungen, und „Achtung“.
+/// - [good] (Grün): auf Kurs, Promille im grünen Bereich.
+/// - [danger] (Rot): über dem Limit, Löschen, Notruf, Norden.
+/// Ausnahmen sind Inhalte, keine Oberfläche: Getränke-Gläser, Freundesfarben in der
+/// Party, der blaue „Du bist hier“-Punkt auf der Karte (iOS-Konvention).
 abstract final class AppColors {
-  /// Akzent: Bernstein wie ein Pils im Gegenlicht.
+  /// Bernstein wie ein Pils im Gegenlicht.
   static const accent = CupertinoColors.systemOrange;
+  static const good = CupertinoColors.systemGreen;
+  static const danger = CupertinoColors.systemRed;
 
-  /// Auf Kurs.
-  static const onTarget = CupertinoColors.systemGreen;
+  /// „Achtung“ ist bewusst die Akzentfarbe: gleiche Familie, keine vierte Farbe.
+  static const warning = accent;
+  static const onTarget = good;
+  static const north = danger;
 
-  /// Norden auf der Kompassrose.
-  static const north = CupertinoColors.systemRed;
-
-  static const warning = CupertinoColors.systemOrange;
   static const label = CupertinoColors.label;
   static const secondaryLabel = CupertinoColors.secondaryLabel;
   static const tertiaryLabel = CupertinoColors.tertiaryLabel;
   static const separator = CupertinoColors.separator;
-  static const background = CupertinoColors.systemBackground;
+
+  /// Ein Hintergrund für alle Reiter und Sheets, darauf Karten.
+  static const background = CupertinoColors.systemGroupedBackground;
   static const groupedBackground = CupertinoColors.systemGroupedBackground;
-  static const card = CupertinoColors.secondarySystemBackground;
+  static const card = CupertinoColors.secondarySystemGroupedBackground;
   static const fill = CupertinoColors.tertiarySystemFill;
+
+  /// Eckenradius aller Karten.
+  static const double cardRadius = 12;
 
   static Color resolve(Color color, BuildContext context) =>
       CupertinoDynamicColor.resolve(color, context);
@@ -53,6 +65,16 @@ abstract final class AppText {
 }
 
 const List<FontFeature> tabularFigures = [FontFeature.tabularFigures()];
+
+/// Große Zahlen (Entfernung, Promille): überall gleich, dünn wie in Apples Kompass.
+TextStyle numeralStyle(double size, Color color) => TextStyle(
+  fontSize: size,
+  height: 1.05,
+  fontWeight: FontWeight.w300,
+  letterSpacing: -size * 0.02,
+  color: color,
+  fontFeatures: tabularFigures,
+);
 
 /// Kontinuierliche Ecken wie bei iOS.
 RoundedSuperellipseBorder continuousCorners(double radius) =>

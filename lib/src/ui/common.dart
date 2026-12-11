@@ -5,11 +5,11 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import '../theme.dart';
 import '../tracker/tracker_controller.dart';
 
-/// Farbe je Promille-Stufe: Mint normal, Orange ab 70 % des Limits, Rot darüber.
+/// Farbe je Promille-Stufe: grün normal, Bernstein ab 70 % des Limits, rot darüber.
 Color levelColor(Level level) => switch (level) {
-  Level.ok => CupertinoColors.systemMint,
-  Level.warn => CupertinoColors.systemOrange,
-  Level.over => CupertinoColors.systemRed,
+  Level.ok => AppColors.good,
+  Level.warn => AppColors.warning,
+  Level.over => AppColors.danger,
 };
 
 Color resolved(BuildContext context, Color color) => AppColors.resolve(color, context);
@@ -26,8 +26,8 @@ class GroupCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: resolved(context, color ?? CupertinoColors.secondarySystemGroupedBackground),
-        shape: continuousCorners(12),
+        color: resolved(context, color ?? AppColors.card),
+        shape: continuousCorners(AppColors.cardRadius),
       ),
       child: Padding(padding: padding, child: child),
     );
@@ -217,7 +217,7 @@ class _ToastState extends State<_Toast> {
                           size: 18,
                           color: resolved(
                             context,
-                            widget.error ? CupertinoColors.systemRed : CupertinoColors.systemGreen,
+                            widget.error ? AppColors.danger : AppColors.good,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -266,4 +266,54 @@ Future<bool> confirmDialog(
     ),
   );
   return result ?? false;
+}
+
+/// Auswahl-Chip, überall gleich: gewählt Bernstein mit weißer Schrift, sonst Grau.
+/// [floating] für Chips über der Karte (mit Schatten auf Kartenhintergrund).
+class AppChip extends StatelessWidget {
+  const AppChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.floating = false,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool floating;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = resolved(context, AppColors.accent);
+    final idle = floating ? AppColors.card : AppColors.fill;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          constraints: const BoxConstraints(minHeight: 34),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: ShapeDecoration(
+            color: selected ? accent : resolved(context, idle),
+            shape: const StadiumBorder(),
+            shadows: floating
+                ? const [BoxShadow(color: Color(0x26000000), blurRadius: 8, offset: Offset(0, 2))]
+                : null,
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: AppText.subheadline.copyWith(
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? CupertinoColors.white : resolved(context, AppColors.label),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

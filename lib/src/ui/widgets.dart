@@ -50,14 +50,7 @@ class DistanceDisplay extends StatelessWidget {
             children: [
               Text(
                 formatted?.value ?? '–',
-                style: TextStyle(
-                  fontSize: compact ? 48 : 64,
-                  height: 1.05,
-                  fontWeight: FontWeight.w300,
-                  letterSpacing: -1.2,
-                  color: formatted == null ? tertiary : label,
-                  fontFeatures: tabularFigures,
-                ),
+                style: numeralStyle(compact ? 48 : 64, formatted == null ? tertiary : label),
               ),
               if (formatted != null) ...[
                 const SizedBox(width: 4),
@@ -107,7 +100,7 @@ class TargetCard extends StatelessWidget {
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: AppColors.resolve(AppColors.card, context),
-        shape: continuousCorners(16),
+        shape: continuousCorners(AppColors.cardRadius),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

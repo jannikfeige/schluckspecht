@@ -373,56 +373,71 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pill = Semantics(
+      label: 'Kategorie: $label. Ändern',
+      button: true,
+      excludeSemantics: true,
+      child: CupertinoButton.tinted(
+        sizeStyle: CupertinoButtonSize.small,
+        onPressed: onTap,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 14)),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            const SizedBox(width: 3),
+            const Icon(CupertinoIcons.chevron_down, size: 13),
+          ],
+        ),
+      ),
+    );
+    final title = Semantics(
+      header: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          'Schluckspecht',
+          maxLines: 1,
+          style: compact ? AppText.title2 : AppText.largeTitle,
+        ),
+      ),
+    );
+    if (compact) {
+      // Kleine Displays: Titel und Knopf in einer Zeile, damit der Kompass Platz hat.
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 12, 2),
+        child: Row(
+          children: [
+            Flexible(child: title),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Align(alignment: Alignment.centerRight, child: pill),
+            ),
+          ],
+        ),
+      );
+    }
+    // Wie die iOS-Navigationsleiste der anderen Reiter: Knopf oben rechts,
+    // großer Titel darunter.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 12, 2),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(16, 0, 12, 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Flexible(
-            child: Semantics(
-              header: true,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Schluckspecht',
-                  maxLines: 1,
-                  style: compact ? AppText.title2 : AppText.largeTitle,
-                ),
-              ),
-            ),
+          SizedBox(
+            height: 44,
+            child: Align(alignment: Alignment.centerRight, child: pill),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: Semantics(
-                label: 'Kategorie: $label. Ändern',
-                button: true,
-                excludeSemantics: true,
-                child: CupertinoButton.tinted(
-                  sizeStyle: CupertinoButtonSize.small,
-                  onPressed: onTap,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(emoji, style: const TextStyle(fontSize: 14)),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      const SizedBox(width: 3),
-                      const Icon(CupertinoIcons.chevron_down, size: 13),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
+          title,
         ],
       ),
     );
