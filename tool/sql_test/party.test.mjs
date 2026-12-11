@@ -104,3 +104,14 @@ test('Austreten entfernt nur einen selbst', async () => {
   const r = await as(A, 'select display_name from party_members where party_id = $1', [party.id]);
   assert.deepEqual(r.rows.map((x) => x.display_name), ['Jannik']);
 });
+
+test('Posts bekommen die Serverzeit, kein Datum in der Zukunft', async () => {
+  await as(A, `select * from create_party('Zeittest', 'A', '#63E6E2')`);
+  const p = await as(A, `select id from parties where name = 'Zeittest'`);
+  const r = await as(
+    A,
+    `insert into party_posts (party_id, body, created_at) values ($1, 'hallo', '2099-01-01') returning created_at`,
+    [p.rows[0].id],
+  );
+  assert.ok(new Date(r.rows[0].created_at).getFullYear() < 2099);
+});

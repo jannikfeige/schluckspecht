@@ -38,7 +38,12 @@ String dayText(int t) {
 String relDayText(int t, int now) {
   final d = DateTime.fromMillisecondsSinceEpoch(t);
   final n = DateTime.fromMillisecondsSinceEpoch(now);
-  final diff = DateTime(d.year, d.month, d.day).difference(DateTime(n.year, n.month, n.day)).inDays;
+  // In UTC rechnen: Bei der Zeitumstellung hat ein Tag sonst 23 oder 25 Stunden.
+  final diff = DateTime.utc(
+    d.year,
+    d.month,
+    d.day,
+  ).difference(DateTime.utc(n.year, n.month, n.day)).inDays;
   if (diff == 0) return clockText(t);
   if (diff == 1) return 'morgen ${clockText(t)}';
   return '${_weekdays[d.weekday - 1].substring(0, 2)}., ${d.day}. ${_months[d.month - 1].substring(0, 3)}., ${clockText(t)}';

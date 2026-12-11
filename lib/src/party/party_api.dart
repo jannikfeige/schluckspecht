@@ -118,7 +118,10 @@ abstract interface class PartyApi {
 
 class SupabasePartyApi implements PartyApi {
   static const _bucket = 'party-photos';
-  final Map<String, String> _urlCache = {};
+
+  /// Signierte Foto-Links samt Ablaufzeit (sie gelten 6 Stunden).
+  final Map<String, ({String url, DateTime expires})> _urlCache = {};
+  static const _urlLifetime = Duration(hours: 6);
 
   @override
   bool get configured => backendConfigured;
@@ -182,13 +185,16 @@ class SupabasePartyApi implements PartyApi {
 
     final missing = [
       for (final p in postRows)
-        if (p['image_path'] is String && !_urlCache.containsKey(p['image_path']))
+        if (p['image_path'] is String && _needsSigning(p['image_path'] as String))
           p['image_path'] as String,
     ];
     if (missing.isNotEmpty) {
-      final signed = await db.storage.from(_bucket).createSignedUrlsResult(missing, 60 * 60 * 6);
+      final signed = await db.storage
+          .from(_bucket)
+          .createSignedUrlsResult(missing, _urlLifetime.inSeconds);
+      final expires = DateTime.now().add(_urlLifetime);
       for (final s in signed) {
-        if (s is SignedUrlSuccess) _urlCache[s.path] = s.signedUrl;
+        if (s is SignedUrlSuccess) _urlCache[s.path] = (url: s.signedUrl, expires: expires);
       }
     }
     return PartyState(
@@ -201,7 +207,7 @@ class SupabasePartyApi implements PartyApi {
             id: '${p['id']}',
             userId: '${p['user_id']}',
             body: p['body'] as String?,
-            imageUrl: p['image_path'] is String ? _urlCache[p['image_path']] : null,
+            imageUrl: p['image_path'] is String ? _urlCache[p['image_path']]?.url : null,
             createdAt: _time(p['created_at']),
             reactions: [
               for (final r in reactionRows)
@@ -269,8 +275,25 @@ class SupabasePartyApi implements PartyApi {
 
   @override
   Future<void> deletePost(String postId) => _guard(() async {
-    await Backend.client.from('party_posts').delete().eq('id', postId);
+    final db = Backend.client;
+    final row = await db.from('party_posts').select('image_path').eq('id', postId).maybeSingle();
+    await db.from('party_posts').delete().eq('id', postId);
+    // Das Foto gleich mit entfernen, sonst bliebe es im Speicher liegen.
+    final path = row?['image_path'];
+    if (path is String) {
+      try {
+        await db.storage.from(_bucket).remove([path]);
+        _urlCache.remove(path);
+      } catch (_) {}
+    }
   });
+
+  /// Läuft ein Link in der nächsten halben Stunde ab, wird er neu signiert.
+  bool _needsSigning(String path) {
+    final cached = _urlCache[path];
+    return cached == null ||
+        cached.expires.isBefore(DateTime.now().add(const Duration(minutes: 30)));
+  }
 
   @override
   Future<void Function()> subscribe(String partyId, void Function() onChange) async {

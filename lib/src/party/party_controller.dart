@@ -174,6 +174,11 @@ class PartyController extends ChangeNotifier {
     final id = _local.partyId;
     if (id == null || !api.configured) return;
     try {
+      // Nach einem gescheiterten Start fehlen Live-Updates noch: dann richtig verbinden.
+      if (_unsubscribe == null || _pollTimer == null) {
+        await connect();
+        return;
+      }
       final loaded = await api.load(id);
       if (_disposed) return;
       if (loaded != null) {

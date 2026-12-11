@@ -75,6 +75,9 @@ class MapShopsController extends ChangeNotifier {
     _selected = next;
     _loaded = null;
     _places = const [];
+    // Laufende Abfrage für den alten Filter verwerfen.
+    _generation++;
+    _loading = false;
     _notify();
   }
 

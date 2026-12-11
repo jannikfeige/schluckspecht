@@ -74,29 +74,11 @@ class SupabaseShopReportsApi implements ShopReportsApi {
 
   @override
   Future<List<ShopReport>> load(String osmId) => _guard(() async {
-    final uid = await Backend.userId();
-    final db = Backend.client;
-    final rows = await db
-        .from('shop_report_summary')
-        .select()
-        .eq('osm_id', osmId)
-        .order('confirms', ascending: false)
-        .order('created_at', ascending: false)
-        .limit(60);
-    final ids = [for (final r in rows) '${r['id']}'];
-    final votes = <String, int>{};
-    if (ids.isNotEmpty) {
-      final mine = await db
-          .from('shop_report_votes')
-          .select('report_id, vote')
-          .eq('user_id', uid)
-          .inFilter('report_id', ids);
-      for (final v in mine) {
-        votes['${v['report_id']}'] = (v['vote'] as num).toInt();
-      }
-    }
+    await Backend.userId();
+    // Zusammengefasst und ohne Nutzer-IDs (Datenschutz), siehe shop_reports_for() in der Migration.
+    final rows = await Backend.client.rpc('shop_reports_for', params: {'p_osm_id': osmId});
     return [
-      for (final r in rows)
+      for (final r in (rows as List).cast<Map<String, dynamic>>())
         ShopReport(
           id: '${r['id']}',
           kind: DrinkKind.byName(r['kind'] as String?) ?? DrinkKind.other,
@@ -105,8 +87,8 @@ class SupabaseShopReportsApi implements ShopReportsApi {
           createdAt: DateTime.tryParse('${r['created_at']}')?.toLocal() ?? DateTime.now(),
           confirms: (r['confirms'] as num?)?.toInt() ?? 0,
           disputes: (r['disputes'] as num?)?.toInt() ?? 0,
-          mine: r['user_id'] == uid,
-          myVote: votes['${r['id']}'] ?? 0,
+          mine: r['mine'] == true,
+          myVote: (r['my_vote'] as num?)?.toInt() ?? 0,
         ),
     ];
   });

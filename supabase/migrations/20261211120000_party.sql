@@ -137,6 +137,26 @@ grant execute on function public.create_party(text, text, text) to authenticated
 grant execute on function public.join_party(text, text, text) to authenticated;
 grant execute on function public.is_party_member(uuid) to authenticated;
 
+-- Zeit und Absender setzt der Server (sonst könnte ein Post mit Datum in der Zukunft
+-- für immer oben im Feed stehen).
+create or replace function public.party_stamp()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  new.user_id := auth.uid();
+  new.created_at := now();
+  return new;
+end;
+$$;
+
+create trigger party_posts_stamp before insert on public.party_posts
+  for each row execute function public.party_stamp();
+create trigger party_reactions_stamp before insert on public.party_reactions
+  for each row execute function public.party_stamp();
+
 -- ---------- Row Level Security ----------
 
 alter table public.parties         enable row level security;

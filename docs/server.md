@@ -25,13 +25,19 @@ Beide Migrationen der Reihe nach im SQL-Editor ausführen (oder per `psql … -f
 | Datei | Legt an |
 | --- | --- |
 | [`20261211120000_party.sql`](../supabase/migrations/20261211120000_party.sql) | Partys, Mitglieder, Posts, Reaktionen, `create_party()`, `join_party()`, privater Foto-Bucket `party-photos`, Realtime |
-| [`20261211120100_shop_reports.sql`](../supabase/migrations/20261211120100_shop_reports.sql) | Sortiments-Meldungen, Abstimmungen („Gibt’s noch“ / „Stimmt nicht“), Ansicht `shop_report_summary`, Tageslimit 40 Meldungen pro Nutzer |
+| [`20261211120100_shop_reports.sql`](../supabase/migrations/20261211120100_shop_reports.sql) | Sortiments-Meldungen, Abstimmungen („Gibt’s noch“ / „Stimmt nicht“), Lesefunktion `shop_reports_for()`, Tageslimit 40 Meldungen pro Nutzer |
 
 Row Level Security sorgt dafür, dass:
 
 - nur Mitglieder einer Party deren Daten und Fotos sehen und jeder nur seinen eigenen Stand ändert,
-- jeder angemeldete Nutzer Meldungen lesen kann, aber nur eigene anlegt, löscht und eigene Stimmen abgibt,
-- Meldungen mit mindestens 3 Gegenstimmen (und mehr Gegen- als Fürstimmen) automatisch verschwinden.
+- andere Meldungen nur zusammengefasst und ohne Nutzer-IDs lesbar sind (sonst ließe sich nachbauen,
+  welches Gerät wann in welchen Läden war),
+- jeder nur eigene Meldungen anlegt und löscht, nur selbst abstimmt und nicht für die eigene Meldung,
+- Zeitstempel und Absender immer der Server setzt (kein Umgehen des Tageslimits),
+- Meldungen mit mindestens 3 Gegenstimmen und mehr als doppelt so vielen Gegen- wie Fürstimmen verschwinden.
+
+**Empfehlung gegen Missbrauch:** Da anonyme Konten nichts kosten, unter *Authentication → Attack
+Protection* ein Captcha (hCaptcha/Turnstile) für Anmeldungen einschalten, sobald die App größer wird.
 
 Die Tests dazu laufen in der CI gegen Postgres im Speicher: `npm ci --prefix tool/sql_test && npm test --prefix tool/sql_test`.
 
@@ -67,4 +73,4 @@ select cron.schedule('partys-aufraeumen', '17 5 * * *', $$
 $$);
 ```
 
-Meldungen älter als ein Jahr blendet die Ansicht `shop_report_summary` von selbst aus.
+Meldungen älter als ein Jahr blendet `shop_reports_for()` von selbst aus. Gelöschte Party-Posts nehmen ihr Foto mit.

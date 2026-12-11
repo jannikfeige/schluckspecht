@@ -36,6 +36,9 @@ security definer
 set search_path = public
 as $$
 begin
+  -- Zeit und Absender setzt der Server, nicht die App (sonst ließe sich das Limit umgehen).
+  new.created_at := now();
+  new.user_id := auth.uid();
   if (select count(*) from public.shop_reports
       where user_id = new.user_id and created_at > now() - interval '24 hours') >= 40 then
     raise exception 'Zu viele Meldungen' using errcode = 'P0001';
@@ -49,46 +52,105 @@ create trigger shop_reports_rate_limit
   before insert on public.shop_reports
   for each row execute function public.shop_reports_rate_limit();
 
--- ---------- Zusammenfassung ----------
--- Meldungen mit Zählern. Widerlegte Meldungen (mind. 3 „Stimmt nicht“ und mehr
--- Widerspruch als Bestätigung) werden ausgeblendet. Älter als ein Jahr: ausgeblendet.
+-- ---------- Stimmen absichern ----------
 
-create view public.shop_report_summary
-with (security_invoker = true)
-as
-select r.id, r.osm_id, r.user_id, r.kind, r.product, r.price_cents, r.created_at,
-       coalesce(sum(case when v.vote = 1 then 1 else 0 end), 0)::int  as confirms,
-       coalesce(sum(case when v.vote = -1 then 1 else 0 end), 0)::int as disputes
-from public.shop_reports r
-left join public.shop_report_votes v on v.report_id = r.id
-where r.created_at > now() - interval '365 days'
-group by r.id
-having not (coalesce(sum(case when v.vote = -1 then 1 else 0 end), 0) >= 3
-            and coalesce(sum(case when v.vote = -1 then 1 else 0 end), 0)
-              > coalesce(sum(case when v.vote = 1 then 1 else 0 end), 0));
+create or replace function public.is_own_report(p_report uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.shop_reports where id = p_report and user_id = auth.uid());
+$$;
+
+create or replace function public.shop_report_votes_stamp()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  new.user_id := auth.uid();
+  new.created_at := now();
+  return new;
+end;
+$$;
+
+create trigger shop_report_votes_stamp
+  before insert on public.shop_report_votes
+  for each row execute function public.shop_report_votes_stamp();
+
+-- ---------- Lesen nur über eine Funktion ----------
+-- Andere sehen Meldungen nur zusammengefasst, ohne Nutzer-IDs: Sonst ließe sich aus den
+-- Meldungen nachbauen, welches Gerät wann in welchen Läden war.
+-- Ausgeblendet: widerlegte Meldungen (mind. 3 „Stimmt nicht“ und mehr als doppelt so viele
+-- wie „Gibt's noch“) und alles, was älter als ein Jahr ist.
+
+create or replace function public.shop_reports_for(p_osm_id text)
+returns table (
+  id uuid,
+  kind text,
+  product text,
+  price_cents integer,
+  created_at timestamptz,
+  confirms integer,
+  disputes integer,
+  mine boolean,
+  my_vote smallint
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select r.id, r.kind, r.product, r.price_cents, r.created_at,
+         coalesce(sum(case when v.vote = 1 then 1 else 0 end), 0)::int  as confirms,
+         coalesce(sum(case when v.vote = -1 then 1 else 0 end), 0)::int as disputes,
+         r.user_id = auth.uid() as mine,
+         coalesce(max(case when v.user_id = auth.uid() then v.vote end), 0)::smallint as my_vote
+  from public.shop_reports r
+  left join public.shop_report_votes v on v.report_id = r.id
+  where r.osm_id = p_osm_id
+    and r.created_at > now() - interval '365 days'
+    and auth.uid() is not null
+  group by r.id
+  having not (coalesce(sum(case when v.vote = -1 then 1 else 0 end), 0) >= 3
+              and coalesce(sum(case when v.vote = -1 then 1 else 0 end), 0)
+                > 2 * coalesce(sum(case when v.vote = 1 then 1 else 0 end), 0))
+  order by confirms desc, r.created_at desc
+  limit 60;
+$$;
+
+revoke all on function public.shop_reports_for(text) from public, anon;
+grant execute on function public.shop_reports_for(text) to authenticated;
+revoke all on function public.is_own_report(uuid) from public, anon;
+grant execute on function public.is_own_report(uuid) to authenticated;
 
 -- ---------- Row Level Security ----------
 
 alter table public.shop_reports      enable row level security;
 alter table public.shop_report_votes enable row level security;
 
--- Lesen dürfen alle angemeldeten Nutzer (auch anonyme), schreiben nur für sich selbst.
-create policy "Meldungen lesen" on public.shop_reports
-  for select to authenticated using (true);
+-- Direkt sieht jeder nur seine eigenen Zeilen; alles andere geht über shop_reports_for().
+create policy "Eigene Meldungen lesen" on public.shop_reports
+  for select to authenticated using (user_id = auth.uid());
 create policy "Eigene Meldung anlegen" on public.shop_reports
   for insert to authenticated with check (user_id = auth.uid());
 create policy "Eigene Meldung löschen" on public.shop_reports
   for delete to authenticated using (user_id = auth.uid());
 
-create policy "Stimmen lesen" on public.shop_report_votes
-  for select to authenticated using (true);
-create policy "Eigene Stimme abgeben" on public.shop_report_votes
-  for insert to authenticated with check (user_id = auth.uid());
+create policy "Eigene Stimmen lesen" on public.shop_report_votes
+  for select to authenticated using (user_id = auth.uid());
+create policy "Stimme abgeben, nicht für eigene Meldung" on public.shop_report_votes
+  for insert to authenticated
+  with check (user_id = auth.uid() and not public.is_own_report(report_id));
 create policy "Eigene Stimme ändern" on public.shop_report_votes
-  for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for update to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid() and not public.is_own_report(report_id));
 create policy "Eigene Stimme zurücknehmen" on public.shop_report_votes
   for delete to authenticated using (user_id = auth.uid());
 
 grant select, insert, delete on public.shop_reports to authenticated;
 grant select, insert, update, delete on public.shop_report_votes to authenticated;
-grant select on public.shop_report_summary to authenticated;
