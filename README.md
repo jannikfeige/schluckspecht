@@ -15,6 +15,7 @@
   <img src="https://img.shields.io/badge/Android-7%2B-34A853?logo=android&logoColor=white" alt="Android 7+">
   <img src="https://img.shields.io/badge/Flutter-3.50-02569B?logo=flutter&logoColor=white" alt="Flutter 3.50">
   <img src="https://img.shields.io/badge/Daten-OpenStreetMap-7EBC6F?logo=openstreetmap&logoColor=white" alt="OpenStreetMap">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-Alle%20Rechte%20vorbehalten-8E8E93" alt="Lizenz: Alle Rechte vorbehalten"></a>
 </p>
 
 <p align="center">
@@ -161,6 +162,13 @@ base64 -w0 release.jks   # Ausgabe als Secret speichern
 
 Repo → *Settings → Secrets and variables → Actions*: `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, optional `ANDROID_KEY_PASSWORD`.
+
+## Lizenz
+
+**Alle Rechte vorbehalten.** Der Code ist zum Ansehen öffentlich, aber nicht zur freien Nutzung:
+Kopieren, Verändern, Weitergeben oder Einbauen in eigene Projekte ist ohne Erlaubnis nicht
+gestattet. Die veröffentlichten App-Dateien darfst du privat installieren. Details in
+[LICENSE](LICENSE). Bestandteile Dritter und die OpenStreetMap-Daten behalten ihre eigenen Lizenzen.
 
 ## Datenschutz
 

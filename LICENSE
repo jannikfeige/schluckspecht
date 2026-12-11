@@ -1,0 +1,52 @@
+Copyright (c) 2026 jannikfeige (https://github.com/jannikfeige)
+Alle Rechte vorbehalten. / All rights reserved.
+
+DEUTSCH
+
+Dieses Repository und sein gesamter Inhalt (Quellcode, Grafiken, App-Icon, Texte,
+Screenshots und Datenbank-Migrationen) sind urheberrechtlich geschützt.
+
+Ohne vorherige schriftliche Erlaubnis des Rechteinhabers ist es NICHT gestattet,
+den Inhalt ganz oder teilweise
+  - zu kopieren oder zu vervielfältigen,
+  - zu verändern, zu bearbeiten oder darauf aufbauende Werke zu erstellen,
+  - zu veröffentlichen, weiterzugeben, zu verkaufen oder zu unterlizenzieren,
+  - in eigene Apps, Dienste oder Produkte einzubauen.
+
+Erlaubt ist ausschließlich:
+  - das Ansehen des Quellcodes auf GitHub sowie das Forken innerhalb von GitHub,
+    soweit die GitHub-Nutzungsbedingungen dies vorsehen; ein Fork räumt keine
+    weiteren Rechte ein,
+  - das Herunterladen und Installieren der vom Rechteinhaber veröffentlichten
+    App-Dateien (IPA/APK) zur privaten, nicht kommerziellen Nutzung.
+
+Bestandteile Dritter (z. B. Flutter und die in pubspec.yaml genannten Pakete)
+unterliegen weiterhin ihren eigenen Lizenzen. Kartendaten stammen von
+OpenStreetMap und stehen unter der Open Database License (ODbL),
+© OpenStreetMap-Mitwirkende, https://www.openstreetmap.org/copyright
+
+Die Software wird ohne jede Gewährleistung bereitgestellt. Insbesondere sind die
+angezeigten Promillewerte Schätzungen und kein Messergebnis.
+
+Anfragen zur Nutzung bitte über GitHub an den Rechteinhaber.
+
+ENGLISH
+
+This repository and all of its contents (source code, graphics, app icon, texts,
+screenshots and database migrations) are protected by copyright.
+
+Without prior written permission from the copyright holder you may NOT, in whole
+or in part, copy, modify, create derivative works from, publish, distribute,
+sell, sublicense, or incorporate the contents into your own apps, services or
+products.
+
+Permitted only: viewing the source code on GitHub and forking it within GitHub
+as provided by GitHub's Terms of Service (a fork grants no further rights), and
+downloading and installing the app files (IPA/APK) published by the copyright
+holder for private, non-commercial use.
+
+Third-party components remain under their own licenses. Map data is from
+OpenStreetMap under the Open Database License (ODbL).
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. Blood alcohol
+values shown are estimates, not measurements.
