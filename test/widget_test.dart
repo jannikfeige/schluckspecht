@@ -131,9 +131,9 @@ void main() {
     await frames(tester);
     await tester.tap(find.text('Fuß'));
     await frames(tester);
-    await tester.tap(find.text('Fertig'));
+    await tester.tap(find.bySemanticsLabel('Schließen'));
     await frames(tester);
-    expect(find.text('Fertig'), findsNothing);
+    expect(find.text('Entfernung in'), findsNothing);
     expect(find.text('394'), findsOneWidget);
     expect(find.text('ft'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

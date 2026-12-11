@@ -32,7 +32,7 @@ abstract final class AppColors {
   static const fill = CupertinoColors.tertiarySystemFill;
 
   /// Eckenradius aller Karten.
-  static const double cardRadius = 12;
+  static const double cardRadius = 20;
 
   static Color resolve(Color color, BuildContext context) =>
       CupertinoDynamicColor.resolve(color, context);

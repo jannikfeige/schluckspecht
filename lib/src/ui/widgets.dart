@@ -9,6 +9,7 @@ import '../models/category.dart';
 import '../services/ranking.dart';
 import '../services/sources.dart';
 import '../theme.dart';
+import 'glass.dart';
 
 /// Die große Entfernungsanzeige. Antippen wechselt Meter/Feet.
 class DistanceDisplay extends StatelessWidget {
@@ -82,7 +83,11 @@ class TargetCard extends StatelessWidget {
     required this.bearingText,
     required this.onTarget,
     this.onDetails,
+    this.showStats = true,
   });
+
+  /// Kurs/Peilung anzeigen (auf kleinen Displays aus, die Rose zeigt es ohnehin).
+  final bool showStats;
 
   final CompassController controller;
   final void Function(RankedPlace target) onOpenMaps;
@@ -114,31 +119,33 @@ class TargetCard extends StatelessWidget {
               child: _content(context),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.only(left: 16),
-            child: Container(height: 0.5, color: separator),
-          ),
-          IntrinsicHeight(
-            child: Row(
-              children: [
-                Expanded(
-                  child: _Stat(label: 'Kurs', value: headingText),
-                ),
-                Container(
-                  width: 0.5,
-                  color: separator,
-                  margin: const EdgeInsets.symmetric(vertical: 10),
-                ),
-                Expanded(
-                  child: _Stat(
-                    label: 'Peilung',
-                    value: bearingText,
-                    color: onTarget ? AppColors.onTarget : AppColors.accent,
-                  ),
-                ),
-              ],
+          if (showStats) ...[
+            Padding(
+              padding: const EdgeInsets.only(left: 16),
+              child: Container(height: 0.5, color: separator),
             ),
-          ),
+            IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _Stat(label: 'Kurs', value: headingText),
+                  ),
+                  Container(
+                    width: 0.5,
+                    color: separator,
+                    margin: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                  Expanded(
+                    child: _Stat(
+                      label: 'Peilung',
+                      value: bearingText,
+                      color: onTarget ? AppColors.onTarget : AppColors.accent,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -154,6 +161,7 @@ class TargetCard extends StatelessWidget {
           child: SizedBox(
             width: double.infinity,
             child: CupertinoButton.filled(
+              borderRadius: const BorderRadius.all(Radius.circular(100)),
               sizeStyle: CupertinoButtonSize.medium,
               onPressed: controller.retry,
               child: const Row(
@@ -174,7 +182,10 @@ class TargetCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: SizedBox(
             width: double.infinity,
-            child: CupertinoButton.tinted(
+            child: CupertinoButton(
+              color: AppColors.resolve(AppColors.fill, context),
+              foregroundColor: AppColors.resolve(AppColors.label, context),
+              borderRadius: const BorderRadius.all(Radius.circular(100)),
               sizeStyle: CupertinoButtonSize.medium,
               onPressed: onChangeCategory,
               child: const Text('Andere Kategorie wählen'),
@@ -406,6 +417,7 @@ class _RevealedInfo extends StatelessWidget {
               children: [
                 Expanded(
                   child: CupertinoButton.filled(
+                    borderRadius: const BorderRadius.all(Radius.circular(100)),
                     sizeStyle: CupertinoButtonSize.medium,
                     onPressed: onOpenMaps,
                     child: const Row(
@@ -421,7 +433,10 @@ class _RevealedInfo extends StatelessWidget {
                 if (onNext != null) ...[
                   const SizedBox(width: 10),
                   Expanded(
-                    child: CupertinoButton.tinted(
+                    child: CupertinoButton(
+                      color: AppColors.resolve(AppColors.fill, context),
+                      foregroundColor: AppColors.resolve(AppColors.label, context),
+                      borderRadius: const BorderRadius.all(Radius.circular(100)),
                       sizeStyle: CupertinoButtonSize.medium,
                       onPressed: onNext,
                       child: Text(
@@ -485,8 +500,9 @@ class _Stat extends StatelessWidget {
 Future<PlaceCategory?> showCategorySheet(BuildContext context, CompassController controller) {
   return showCupertinoSheet<PlaceCategory>(
     context: context,
-    scrollableBuilder: (context, scrollController) =>
-        _CategorySheet(controller: controller, scrollController: scrollController),
+    scrollableBuilder: (context, scrollController) => GlassSheetSurface(
+      child: _CategorySheet(controller: controller, scrollController: scrollController),
+    ),
   );
 }
 
@@ -498,23 +514,13 @@ class _CategorySheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final background = AppColors.resolve(AppColors.groupedBackground, context);
+    const background = Color(0x00000000);
     final secondary = AppColors.resolve(AppColors.secondaryLabel, context);
     final accent = AppColors.resolve(AppColors.accent, context);
     TextStyle headerStyle() => AppText.footnote.copyWith(color: secondary);
     return CupertinoPageScaffold(
-      backgroundColor: background,
-      navigationBar: CupertinoNavigationBar(
-        automaticallyImplyLeading: false,
-        backgroundColor: background,
-        border: null,
-        middle: const Text('Kategorie'),
-        trailing: CupertinoButton(
-          padding: EdgeInsets.zero,
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Fertig', style: TextStyle(fontWeight: FontWeight.w600)),
-        ),
-      ),
+      backgroundColor: const Color(0x00000000),
+      navigationBar: GlassSheetBar(title: 'Kategorie', onClose: () => Navigator.of(context).pop()),
       child: ListenableBuilder(
         listenable: controller,
         builder: (context, _) => ListView(
@@ -629,7 +635,11 @@ class PermissionPanel extends StatelessWidget {
             const SizedBox(height: 28),
             SizedBox(
               width: double.infinity,
-              child: CupertinoButton.filled(onPressed: onAction, child: Text(action)),
+              child: CupertinoButton.filled(
+                borderRadius: const BorderRadius.all(Radius.circular(100)),
+                onPressed: onAction,
+                child: Text(action),
+              ),
             ),
             if (status != LocationStatus.denied) ...[
               const SizedBox(height: 4),

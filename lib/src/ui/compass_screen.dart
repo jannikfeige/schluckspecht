@@ -13,6 +13,7 @@ import '../shops/shop_reports_api.dart';
 import '../shops/shop_sheet.dart';
 import '../theme.dart';
 import 'compass_dial.dart';
+import 'glass.dart';
 import 'widgets.dart';
 
 /// Der Hauptbildschirm: Kompass, Entfernung, versteckter Name, Werte.
@@ -259,6 +260,7 @@ class _CompassScreenState extends State<CompassScreen> {
             headingText: _c.compassAvailable ? degrees(heading) : 'kein Kompass',
             bearingText: degrees(bearing),
             onTarget: _onTarget,
+            showStats: !compact,
           ),
           SizedBox(height: compact ? 8 : 12),
         ],
@@ -373,31 +375,12 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pill = Semantics(
-      label: 'Kategorie: $label. Ändern',
-      button: true,
-      excludeSemantics: true,
-      child: CupertinoButton.tinted(
-        sizeStyle: CupertinoButtonSize.small,
-        onPressed: onTap,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(emoji, style: const TextStyle(fontSize: 14)),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
-            const SizedBox(width: 3),
-            const Icon(CupertinoIcons.chevron_down, size: 13),
-          ],
-        ),
-      ),
+    final pill = GlassButton(
+      label: label,
+      leading: Text(emoji, style: const TextStyle(fontSize: 15)),
+      trailingIcon: CupertinoIcons.chevron_down,
+      semanticLabel: 'Kategorie: $label. Ändern',
+      onPressed: onTap,
     );
     final title = Semantics(
       header: true,

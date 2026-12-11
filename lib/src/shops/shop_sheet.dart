@@ -8,8 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../geo.dart';
 import '../models/place.dart';
 import '../theme.dart';
-import '../tracker/ui/sheets.dart';
 import '../ui/common.dart';
+import '../ui/glass.dart';
 import 'assortment.dart';
 import 'shop_reports_api.dart';
 
@@ -42,13 +42,15 @@ Future<void> showShopSheet(
 }) {
   return showCupertinoSheet<void>(
     context: context,
-    scrollableBuilder: (context, controller) => _ShopSheet(
-      place: place,
-      reports: reports,
-      distance: distance,
-      unit: unit,
-      onCompass: onCompass,
-      scrollController: controller,
+    scrollableBuilder: (context, controller) => GlassSheetSurface(
+      child: _ShopSheet(
+        place: place,
+        reports: reports,
+        distance: distance,
+        unit: unit,
+        onCompass: onCompass,
+        scrollController: controller,
+      ),
     ),
   );
 }
@@ -103,8 +105,9 @@ class _ShopSheetState extends State<_ShopSheet> {
   Future<void> _report() async {
     final result = await showCupertinoSheet<_ReportForm>(
       context: context,
-      scrollableBuilder: (context, controller) =>
-          _ReportSheet(placeName: widget.place.name, scrollController: controller),
+      scrollableBuilder: (context, controller) => GlassSheetSurface(
+        child: _ReportSheet(placeName: widget.place.name, scrollController: controller),
+      ),
     );
     if (result == null || !mounted) return;
     try {
@@ -170,16 +173,10 @@ class _ShopSheetState extends State<_ShopSheet> {
     ].join(', ');
 
     return CupertinoPageScaffold(
-      backgroundColor: resolved(context, AppColors.background),
-      navigationBar: CupertinoNavigationBar(
-        automaticallyImplyLeading: false,
-        backgroundColor: resolved(context, AppColors.background),
-        border: null,
-        trailing: CupertinoButton(
-          padding: EdgeInsets.zero,
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Fertig', style: TextStyle(fontWeight: FontWeight.w600)),
-        ),
+      backgroundColor: const Color(0x00000000),
+      navigationBar: GlassSheetBar(
+        title: place.kindLabel,
+        onClose: () => Navigator.of(context).pop(),
       ),
       child: ListView(
         controller: widget.scrollController,
@@ -212,6 +209,7 @@ class _ShopSheetState extends State<_ShopSheet> {
             children: [
               Expanded(
                 child: CupertinoButton.filled(
+                  borderRadius: const BorderRadius.all(Radius.circular(100)),
                   sizeStyle: CupertinoButtonSize.medium,
                   onPressed: () async {
                     if (!await openRoute(place) && context.mounted) {
@@ -231,7 +229,10 @@ class _ShopSheetState extends State<_ShopSheet> {
               if (widget.onCompass != null) ...[
                 const SizedBox(width: 10),
                 Expanded(
-                  child: CupertinoButton.tinted(
+                  child: CupertinoButton(
+                    color: AppColors.resolve(AppColors.fill, context),
+                    foregroundColor: AppColors.resolve(AppColors.label, context),
+                    borderRadius: const BorderRadius.all(Radius.circular(100)),
                     sizeStyle: CupertinoButtonSize.medium,
                     onPressed: () {
                       Navigator.of(context).pop();
@@ -540,8 +541,8 @@ class _ReportSheetState extends State<_ReportSheet> {
   Widget build(BuildContext context) {
     final secondary = resolved(context, AppColors.secondaryLabel);
     return CupertinoPageScaffold(
-      backgroundColor: resolved(context, AppColors.background),
-      navigationBar: SheetBar(
+      backgroundColor: const Color(0x00000000),
+      navigationBar: GlassSheetBar(
         title: 'Melden',
         onCancel: () => Navigator.of(context).pop(),
         actionLabel: 'Senden',

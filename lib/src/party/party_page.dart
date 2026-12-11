@@ -8,10 +8,10 @@ import 'package:share_plus/share_plus.dart';
 import '../theme.dart';
 import '../tracker/calc.dart';
 import '../tracker/tracker_controller.dart';
-import '../tracker/ui/sheets.dart';
 import '../ui/common.dart';
 import 'party_api.dart';
 import 'party_controller.dart';
+import '../ui/glass.dart';
 
 Color hexColor(String hex) {
   final v = int.tryParse(hex.replaceFirst('#', ''), radix: 16) ?? 0x63E6E2;
@@ -65,8 +65,9 @@ class _PartyPageState extends State<PartyPage> {
     }
     final result = await showCupertinoSheet<_PartyForm>(
       context: context,
-      scrollableBuilder: (context, controller) =>
-          _PartySheet(start: start, local: _p.local, scrollController: controller),
+      scrollableBuilder: (context, controller) => GlassSheetSurface(
+        child: _PartySheet(start: start, local: _p.local, scrollController: controller),
+      ),
     );
     if (result == null || !mounted) return;
     try {
@@ -169,13 +170,15 @@ class _PartyPageState extends State<PartyPage> {
             slivers: [
               CupertinoSliverNavigationBar(
                 largeTitle: Text(inParty ? data.party.name : 'Party'),
-                backgroundColor: bg,
+                // Durchscheinend: Inhalt läuft unscharf darunter (Scroll-Kanten-Effekt).
+                backgroundColor: resolved(context, AppColors.background).withValues(alpha: 0.72),
                 border: null,
                 trailing: inParty
-                    ? CupertinoButton.tinted(
-                        sizeStyle: CupertinoButtonSize.small,
+                    ? GlassButton(
+                        label: 'Einladen',
+                        icon: CupertinoIcons.person_add,
+                        semanticLabel: 'Freunde einladen',
                         onPressed: _invite,
-                        child: const Text('Einladen'),
                       )
                     : null,
               ),
@@ -398,6 +401,7 @@ class _EmptyState extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: CupertinoButton.filled(
+              borderRadius: const BorderRadius.all(Radius.circular(100)),
               onPressed: configured ? onStart : null,
               child: const Text('Party starten'),
             ),
@@ -405,7 +409,10 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
-            child: CupertinoButton.tinted(
+            child: CupertinoButton(
+              color: AppColors.resolve(AppColors.fill, context),
+              foregroundColor: AppColors.resolve(AppColors.label, context),
+              borderRadius: const BorderRadius.all(Radius.circular(100)),
               onPressed: configured ? onJoin : null,
               child: const Text('Mit Code beitreten'),
             ),
@@ -442,7 +449,13 @@ class _ErrorState extends StatelessWidget {
             style: AppText.body.copyWith(color: resolved(context, AppColors.secondaryLabel)),
           ),
           const SizedBox(height: 16),
-          CupertinoButton.tinted(onPressed: onRetry, child: const Text('Erneut versuchen')),
+          CupertinoButton(
+            color: AppColors.resolve(AppColors.fill, context),
+            foregroundColor: AppColors.resolve(AppColors.label, context),
+            borderRadius: const BorderRadius.all(Radius.circular(100)),
+            onPressed: onRetry,
+            child: const Text('Erneut versuchen'),
+          ),
         ],
       ),
     );
@@ -734,8 +747,8 @@ class _PartySheetState extends State<_PartySheet> {
   @override
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
-      backgroundColor: resolved(context, AppColors.background),
-      navigationBar: SheetBar(
+      backgroundColor: const Color(0x00000000),
+      navigationBar: GlassSheetBar(
         title: widget.start ? 'Party starten' : 'Party beitreten',
         onCancel: () => Navigator.of(context).pop(),
         actionLabel: widget.start ? 'Starten' : 'Beitreten',

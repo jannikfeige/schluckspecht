@@ -16,6 +16,7 @@ import '../shops/shop_reports_api.dart';
 import '../shops/shop_sheet.dart';
 import '../theme.dart';
 import '../ui/common.dart';
+import '../ui/glass.dart';
 
 /// Unter dieser Zoomstufe wird nicht gesucht (zu großer Ausschnitt).
 const double minSearchZoom = 12.5;
@@ -353,11 +354,9 @@ class _MapPageState extends State<MapPage> {
                     Uri.https('www.openstreetmap.org', '/copyright'),
                     mode: LaunchMode.externalApplication,
                   ),
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: resolved(context, AppColors.card).withValues(alpha: 0.85),
-                      shape: const StadiumBorder(),
-                    ),
+                  child: Glass(
+                    variant: GlassVariant.clear,
+                    shadow: false,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       child: Text(
@@ -374,10 +373,10 @@ class _MapPageState extends State<MapPage> {
               Positioned(
                 right: 12,
                 bottom: MediaQuery.paddingOf(context).bottom + 12,
-                child: _RoundButton(
+                child: GlassButton(
                   icon: CupertinoIcons.location_fill,
-                  label: 'Mein Standort',
-                  onTap: _recenter,
+                  semanticLabel: 'Mein Standort',
+                  onPressed: _recenter,
                 ),
               ),
             ],
@@ -409,14 +408,7 @@ class _StatusPill extends StatelessWidget {
       liveRegion: true,
       child: GestureDetector(
         onTap: tap,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: resolved(context, AppColors.card).withValues(alpha: 0.94),
-            shape: const StadiumBorder(),
-            shadows: const [
-              BoxShadow(color: Color(0x26000000), blurRadius: 8, offset: Offset(0, 2)),
-            ],
-          ),
+        child: Glass(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Row(
@@ -481,38 +473,6 @@ class _MeDot extends StatelessWidget {
           shape: BoxShape.circle,
           border: Border.all(color: CupertinoColors.white, width: 3),
           boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 6)],
-        ),
-      ),
-    );
-  }
-}
-
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({required this.icon, required this.label, required this.onTap});
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 48,
-          height: 48,
-          decoration: ShapeDecoration(
-            color: resolved(context, AppColors.card),
-            shape: continuousCorners(12),
-            shadows: const [
-              BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 3)),
-            ],
-          ),
-          child: Icon(icon, color: resolved(context, AppColors.accent)),
         ),
       ),
     );

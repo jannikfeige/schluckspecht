@@ -7,6 +7,7 @@ import '../calc.dart';
 import '../drinks.dart';
 import '../tracker_controller.dart';
 import '../tracker_model.dart';
+import '../../ui/glass.dart';
 
 String clockText(int t) {
   final d = DateTime.fromMillisecondsSinceEpoch(t);
@@ -15,56 +16,13 @@ String clockText(int t) {
 
 double? parseNum(String text) => double.tryParse(text.replaceAll(',', '.').trim());
 
-/// Sheet-Kopf wie in iOS: links Abbrechen, Mitte Titel, rechts Aktion.
-class SheetBar extends StatelessWidget implements ObstructingPreferredSizeWidget {
-  const SheetBar({
-    super.key,
-    required this.title,
-    this.onCancel,
-    required this.actionLabel,
-    required this.onAction,
-  });
-
-  final String title;
-  final VoidCallback? onCancel;
-  final String actionLabel;
-  final VoidCallback? onAction;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(44);
-
-  @override
-  bool shouldFullyObstruct(BuildContext context) => true;
-
-  @override
-  Widget build(BuildContext context) {
-    return CupertinoNavigationBar(
-      automaticallyImplyLeading: false,
-      backgroundColor: resolved(context, AppColors.background),
-      border: null,
-      leading: onCancel == null
-          ? null
-          : CupertinoButton(
-              padding: EdgeInsets.zero,
-              onPressed: onCancel,
-              child: const Text('Abbrechen'),
-            ),
-      middle: Text(title),
-      trailing: CupertinoButton(
-        padding: EdgeInsets.zero,
-        onPressed: onAction,
-        child: Text(actionLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
-      ),
-    );
-  }
-}
-
 /// „Was trinkst du?“ – gibt den neuen Eintrag zurück oder `null`.
 Future<DrinkEntry?> showAddDrinkSheet(BuildContext context, TrackerController tracker) {
   return showCupertinoSheet<DrinkEntry>(
     context: context,
-    scrollableBuilder: (context, controller) =>
-        _AddDrinkSheet(tracker: tracker, scrollController: controller),
+    scrollableBuilder: (context, controller) => GlassSheetSurface(
+      child: _AddDrinkSheet(tracker: tracker, scrollController: controller),
+    ),
   );
 }
 
@@ -137,8 +95,8 @@ class _AddDrinkSheetState extends State<_AddDrinkSheet> {
     final accent = resolved(context, AppColors.accent);
     final secondary = resolved(context, AppColors.secondaryLabel);
     return CupertinoPageScaffold(
-      backgroundColor: resolved(context, AppColors.background),
-      navigationBar: SheetBar(
+      backgroundColor: const Color(0x00000000),
+      navigationBar: GlassSheetBar(
         title: 'Was trinkst du?',
         onCancel: () => Navigator.of(context).pop(),
         actionLabel: 'Hinzufügen',
@@ -346,8 +304,9 @@ Future<TrackerProfile?> showProfileSheet(
   return showCupertinoSheet<TrackerProfile>(
     context: context,
     enableDrag: !first,
-    scrollableBuilder: (context, controller) =>
-        _ProfileSheet(current: current, first: first, scrollController: controller),
+    scrollableBuilder: (context, controller) => GlassSheetSurface(
+      child: _ProfileSheet(current: current, first: first, scrollController: controller),
+    ),
   );
 }
 
@@ -435,8 +394,8 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     final number = const TextInputType.numberWithOptions(decimal: true);
     final secondary = resolved(context, AppColors.secondaryLabel);
     return CupertinoPageScaffold(
-      backgroundColor: resolved(context, AppColors.background),
-      navigationBar: SheetBar(
+      backgroundColor: const Color(0x00000000),
+      navigationBar: GlassSheetBar(
         title: widget.first ? 'Willkommen' : 'Profil',
         onCancel: widget.first ? null : () => Navigator.of(context).pop(),
         actionLabel: widget.first ? 'Los geht’s' : 'Fertig',

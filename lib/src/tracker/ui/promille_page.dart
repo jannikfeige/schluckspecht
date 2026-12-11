@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../theme.dart';
 import '../../ui/common.dart';
+import '../../ui/glass.dart';
 import '../calc.dart';
 import '../drinks.dart';
 import '../tracker_controller.dart';
@@ -134,18 +135,15 @@ class _PromillePageState extends State<PromillePage> {
             slivers: [
               CupertinoSliverNavigationBar(
                 largeTitle: const Text('Dein Stand'),
-                backgroundColor: resolved(context, AppColors.background),
+                // Durchscheinend: Inhalt läuft unscharf darunter (Scroll-Kanten-Effekt).
+                backgroundColor: resolved(context, AppColors.background).withValues(alpha: 0.72),
                 border: null,
                 trailing: _t.profile == null
                     ? null
-                    : CupertinoButton(
-                        padding: EdgeInsets.zero,
+                    : GlassButton(
+                        icon: CupertinoIcons.person_fill,
+                        semanticLabel: 'Profil',
                         onPressed: _editProfile,
-                        child: const Icon(
-                          CupertinoIcons.person_crop_circle,
-                          size: 28,
-                          semanticLabel: 'Profil',
-                        ),
                       ),
               ),
               SliverSafeArea(
@@ -191,6 +189,7 @@ class _PromillePageState extends State<PromillePage> {
         width: double.infinity,
         // Hauptaktion wie überall: gefüllt in Bernstein.
         child: CupertinoButton.filled(
+          borderRadius: const BorderRadius.all(Radius.circular(100)),
           onPressed: _addDrink,
           child: const Row(
             mainAxisSize: MainAxisSize.min,
@@ -396,6 +395,7 @@ class _Welcome extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: CupertinoButton.filled(
+              borderRadius: const BorderRadius.all(Radius.circular(100)),
               onPressed: onStart,
               child: const Text('Profil einrichten'),
             ),
@@ -574,7 +574,7 @@ class HistoryPage extends StatelessWidget {
           navigationBar: CupertinoNavigationBar(
             middle: const Text('Verlauf'),
             previousPageTitle: 'Dein Stand',
-            backgroundColor: resolved(context, AppColors.background),
+            backgroundColor: resolved(context, AppColors.background).withValues(alpha: 0.72),
             border: null,
           ),
           child: SafeArea(

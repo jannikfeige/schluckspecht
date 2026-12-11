@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../theme.dart';
 import '../tracker/tracker_controller.dart';
+import 'glass.dart';
 
 /// Farbe je Promille-Stufe: grün normal, Bernstein ab 70 % des Limits, rot darüber.
 Color levelColor(Level level) => switch (level) {
@@ -197,14 +198,8 @@ class _ToastState extends State<_Toast> {
               duration: const Duration(milliseconds: 260),
               curve: Curves.easeOutCubic,
               child: Center(
-                child: DecoratedBox(
-                  decoration: ShapeDecoration(
-                    color: resolved(context, CupertinoColors.tertiarySystemBackground),
-                    shape: const StadiumBorder(),
-                    shadows: const [
-                      BoxShadow(color: Color(0x33000000), blurRadius: 18, offset: Offset(0, 6)),
-                    ],
-                  ),
+                // Kurze Rückmeldung schwebt über allem: Liquid Glass.
+                child: Glass(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     child: Row(
@@ -287,33 +282,44 @@ class AppChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = resolved(context, AppColors.accent);
-    final idle = floating ? AppColors.card : AppColors.fill;
+    final text = Text(
+      label,
+      textAlign: TextAlign.center,
+      style: AppText.subheadline.copyWith(
+        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+        color: selected ? CupertinoColors.white : resolved(context, AppColors.label),
+      ),
+    );
+    const padding = EdgeInsets.symmetric(horizontal: 14, vertical: 7);
+    final Widget body;
+    if (floating) {
+      // Über der Karte: Liquid Glass, gewählt in der Akzentfarbe getönt.
+      body = Glass(
+        tint: selected ? AppColors.accent : null,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 36),
+          child: Padding(
+            padding: padding,
+            child: Center(widthFactor: 1, child: text),
+          ),
+        ),
+      );
+    } else {
+      body = AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        constraints: const BoxConstraints(minHeight: 34),
+        padding: padding,
+        decoration: ShapeDecoration(
+          color: selected ? accent : resolved(context, AppColors.fill),
+          shape: const StadiumBorder(),
+        ),
+        child: text,
+      );
+    }
     return Semantics(
       button: true,
       selected: selected,
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          constraints: const BoxConstraints(minHeight: 34),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          decoration: ShapeDecoration(
-            color: selected ? accent : resolved(context, idle),
-            shape: const StadiumBorder(),
-            shadows: floating
-                ? const [BoxShadow(color: Color(0x26000000), blurRadius: 8, offset: Offset(0, 2))]
-                : null,
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: AppText.subheadline.copyWith(
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected ? CupertinoColors.white : resolved(context, AppColors.label),
-            ),
-          ),
-        ),
-      ),
+      child: GestureDetector(onTap: onTap, child: body),
     );
   }
 }

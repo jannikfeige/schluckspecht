@@ -134,7 +134,8 @@ class _HomewayPageState extends State<HomewayPage> {
             slivers: [
               CupertinoSliverNavigationBar(
                 largeTitle: const Text('Heimweg'),
-                backgroundColor: resolved(context, AppColors.background),
+                // Durchscheinend: Inhalt läuft unscharf darunter (Scroll-Kanten-Effekt).
+                backgroundColor: resolved(context, AppColors.background).withValues(alpha: 0.72),
                 border: null,
               ),
               SliverSafeArea(

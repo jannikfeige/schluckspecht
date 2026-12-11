@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:schluckspecht/src/app.dart';
+import 'package:schluckspecht/src/ui/root_tabs.dart';
 import 'package:schluckspecht/src/party/party_api.dart';
 import 'package:schluckspecht/src/party/party_controller.dart';
 import 'package:schluckspecht/src/shops/assortment.dart';
@@ -54,7 +55,7 @@ Future<Harness> pumpApp(WidgetTester tester) async {
 }
 
 Future<void> openTab(WidgetTester tester, String label) async {
-  await tester.tap(find.descendant(of: find.byType(CupertinoTabBar), matching: find.text(label)));
+  await tester.tap(find.descendant(of: find.byType(GlassTabBar), matching: find.text(label)));
   await frames(tester);
 }
 
@@ -72,12 +73,12 @@ void main() {
     await tester.tap(find.text('Profil einrichten'));
     await frames(tester);
     expect(find.text('Willkommen'), findsOneWidget);
-    await tester.tap(find.text('Los geht’s'));
+    await tester.tap(find.bySemanticsLabel('Los geht’s'));
     await frames(tester);
     expect(find.textContaining('Gewicht eintragen'), findsOneWidget, reason: 'Gewicht ist Pflicht');
 
     await tester.enterText(find.widgetWithText(CupertinoTextField, 'kg'), '80');
-    await tester.tap(find.text('Los geht’s'));
+    await tester.tap(find.bySemanticsLabel('Los geht’s'));
     await frames(tester);
     expect(h.tracker.profile!.weight, 80);
     expect(find.text('Dein Stand'), findsWidgets);
@@ -87,7 +88,7 @@ void main() {
     await frames(tester);
     expect(find.text('Was trinkst du?'), findsOneWidget);
     expect(find.textContaining('g Alkohol'), findsOneWidget, reason: 'Vorschau');
-    await tester.tap(find.text('Hinzufügen'));
+    await tester.tap(find.bySemanticsLabel('Hinzufügen'));
     await frames(tester, 20);
     expect(h.tracker.evening!.drinks.single.name, 'Bier');
     expect(find.text('Heute getrunken'), findsOneWidget);
@@ -131,17 +132,17 @@ void main() {
     expect(find.text('Gemeinsam unterwegs'), findsOneWidget);
     await tester.tap(find.text('Party starten'));
     await frames(tester);
-    await tester.tap(find.text('Starten'));
+    await tester.tap(find.bySemanticsLabel('Starten'));
     await frames(tester);
     expect(find.textContaining('Name fehlt'), findsOneWidget);
     await tester.enterText(find.widgetWithText(CupertinoTextField, 'z. B. Jannik'), 'Jannik');
-    await tester.tap(find.text('Starten'));
+    await tester.tap(find.bySemanticsLabel('Starten'));
     await frames(tester, 20);
     expect(h.partyApi.calls.first, startsWith('create'));
     expect(find.text('Code ABC123'), findsOneWidget);
     expect(find.text('Lena'), findsOneWidget);
     expect(find.text('0,6 ‰'), findsOneWidget);
-    expect(find.text('Einladen'), findsOneWidget);
+    expect(find.bySemanticsLabel('Freunde einladen'), findsOneWidget);
     await finish(tester);
   });
 
@@ -164,7 +165,7 @@ void main() {
     await frames(tester);
     await tester.tap(find.text('Helles'));
     await tester.enterText(find.widgetWithText(CupertinoTextField, '1,49'), '1,79');
-    await tester.tap(find.text('Senden'));
+    await tester.tap(find.bySemanticsLabel('Senden'));
     await frames(tester, 20);
     expect(h.reports.calls, contains('add a beer Helles 179'));
     expect(find.text('Helles'), findsOneWidget);

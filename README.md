@@ -37,6 +37,10 @@
 | 👥 **Party** | Party starten, Freunde per Code einladen, live sehen, wo alle ungefähr stehen. Feed mit Fotos und Reaktionen. |
 | 🏠 **Heimweg** | Wann du unter 0,5 und wieder bei 0,0 ‰ bist, Navigation nach Hause, Taxi, Standort teilen, Vertrauensperson, 112. |
 
+**Design wie iOS 26/27:** schwebende Tab-Leiste, Knöpfe und Sheets aus Liquid Glass, Inhalte
+darunter deckend; hell und dunkel nach Systemeinstellung, bei „Kontrast erhöhen“ ohne Transparenz.
+Eine Akzentfarbe (Bernstein) nur für Hauptaktionen und den gewählten Reiter.
+
 **Laden-Details** (aus Karte oder Kompass): Öffnungszeiten und Adresse, dazu das Sortiment aus drei Quellen:
 
 1. **Community:** Nutzer melden, was es gibt und was es kostet. Andere bestätigen („Gibt’s noch“) oder widersprechen; Widerlegtes verschwindet.
@@ -46,7 +50,7 @@
 Mit **Kompass** zeigt die Nadel direkt auf den gewählten Laden statt auf den nächsten.
 
 <p align="center">
-  <img src="docs/details.png" width="460" alt="Laden-Details mit Community-Sortiment und Preisen; Heimweg mit Zeiten und Hilfe">
+  <img src="docs/details.png" width="460" alt="Laden-Details mit Community-Sortiment und Preisen; Sheet „Was trinkst du?“ aus Liquid Glass">
 </p>
 
 ## So funktioniert's
