@@ -1,0 +1,300 @@
+  cupertino_ui 1.1.7 (1.1.8 available)
+  dbus 0.7.15 (0.8.1 available)
+  gsettings 0.2.8 (0.2.9 available)
+  http 1.6.0 (1.7.0 available)
+  http_parser 4.1.2 (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.14 (0.7.16 available)
+  uuid 4.6.0 (4.7.0 available)
+  vector_graphics_compiler 1.3.4 (1.3.8 available)
+  vector_math 2.4.3 (2.4.4 available)
+  xml 7.0.1 (7.2.0 available)
+Got dependencies!
+14 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+
+::group::✅ Passing tests
+✅ /home/runner/work/schluckspecht/schluckspecht/test/ranking_test.dart: rankPlaces sortiert nach Entfernung und berechnet Peilung
+✅ /home/runner/work/schluckspecht/schluckspecht/test/ranking_test.dart: rankPlaces doppelt gemappte Läden (Punkt + Gebäude) erscheinen einmal
+✅ /home/runner/work/schluckspecht/schluckspecht/test/ranking_test.dart: rankPlaces namenlose Orte werden nie zusammengelegt
+✅ /home/runner/work/schluckspecht/schluckspecht/test/ranking_test.dart: needsRefetch stillstehen → nicht neu suchen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/ranking_test.dart: needsRefetch nächster bekannter Ort näher als Radius minus Weg → nicht neu suchen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/ranking_test.dart: needsRefetch es könnte einen unbekannten näheren Ort geben → neu suchen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/ranking_test.dart: needsRefetch nichts gefunden → erst nach einem Zehntel des Radius
+✅ /home/runner/work/schluckspecht/schluckspecht/test/widget_test.dart: zeigt Entfernung, Peilung und versteckt den Namen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/widget_test.dart: auf Kurs → „Geradeaus“
+✅ /home/runner/work/schluckspecht/schluckspecht/test/widget_test.dart: Einheit umschalten auf Feet
+✅ /home/runner/work/schluckspecht/schluckspecht/test/widget_test.dart: Kategorie-Auswahl öffnet sich und wechselt
+✅ /home/runner/work/schluckspecht/schluckspecht/test/widget_test.dart: Einheit im Sheet auf Fuß stellen, mit „Fertig“ schließen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/widget_test.dart: Standort dauerhaft abgelehnt → Hinweis mit Einstellungen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/widget_test.dart: iPhone SE (1.) mit großer Schrift: kein Überlauf, Kompass bleibt groß
+✅ /home/runner/work/schluckspecht/schluckspecht/test/widget_test.dart: iPhone SE (3.) mit großer Schrift: kein Überlauf, Kompass bleibt groß
+✅ /home/runner/work/schluckspecht/schluckspecht/test/widget_test.dart: iPhone 13 mini mit großer Schrift: kein Überlauf, Kompass bleibt groß
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tabs_test.dart: Promille: Profil einrichten, Getränk eintragen, Liste und Ring
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tabs_test.dart: Party: starten über das Sheet, Mitglieder live
+✅ /home/runner/work/schluckspecht/schluckspecht/test/features_test.dart: Sortiment aus OpenStreetMap drink:* und brewery werden erkannt, „no“ nicht
+✅ /home/runner/work/schluckspecht/schluckspecht/test/features_test.dart: Sortiment aus OpenStreetMap ohne Angaben leer; typisches Sortiment je Ladentyp
+✅ /home/runner/work/schluckspecht/schluckspecht/test/features_test.dart: Sortiment aus OpenStreetMap Preise einlesen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/features_test.dart: Sortiment aus OpenStreetMap Preisanzeige mit Komma
+✅ /home/runner/work/schluckspecht/schluckspecht/test/features_test.dart: Karte Kartenausschnitt-Abfrage fasst Selektoren zusammen und begrenzt
+✅ /home/runner/work/schluckspecht/schluckspecht/test/features_test.dart: Karte Ort → Kategorie für das Symbol
+✅ /home/runner/work/schluckspecht/schluckspecht/test/features_test.dart: Karte lädt nur bei neuem Ausschnitt oder Filter; weit weg: gar nicht
+✅ /home/runner/work/schluckspecht/schluckspecht/test/features_test.dart: Party starten, Stand gedrosselt teilen, verlassen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/features_test.dart: Party beendete Party wird beim Verbinden verlassen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/features_test.dart: Party Fehler beim Beitreten wird weitergereicht, Zustand bleibt
+✅ /home/runner/work/schluckspecht/schluckspecht/test/features_test.dart: Party Zustimmung bleibt beim Verlassen, Löschen setzt alles zurück
+✅ /home/runner/work/schluckspecht/schluckspecht/test/features_test.dart: Party Löschen schlägt fehl: Party und Zustimmung bleiben
+✅ /home/runner/work/schluckspecht/schluckspecht/test/features_test.dart: Party ohne Server: nichts passiert
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tabs_test.dart: Party: ohne Zustimmung kein Start, Daten löschen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/features_test.dart: Farbwerte der Party sind gültige Hexfarben
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tabs_test.dart: Kompass: Details zeigen Sortiment und Meldung geht raus
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tabs_test.dart: Heimweg zeigt Hinweis ohne Profil
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tracker_calc_test.dart: Alkoholmenge eines Biers (0,5 l, 5 %) ist rund 20 g
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tracker_calc_test.dart: Körperwasser nach Watson liegt im plausiblen Bereich
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tracker_calc_test.dart: Ein Bier bringt einen 80-kg-Mann auf etwa 0,15–0,3 ‰
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tracker_calc_test.dart: Gleiche Menge wirkt bei einer leichteren Frau stärker
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tracker_calc_test.dart: Abbau von rund 0,15 ‰ pro Stunde, danach wieder 0
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tracker_calc_test.dart: Wasser zählt nicht als Alkohol
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tracker_calc_test.dart: Anzeigeformat mit deutschem Komma
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tracker_calc_test.dart: Ohne Größe und Alter: Widmark-Faktor
+✅ /home/runner/work/schluckspecht/schluckspecht/test/overpass_test.dart: buildQuery enthält alle Selektoren mit Umkreis und JSON-Ausgabe
+✅ /home/runner/work/schluckspecht/schluckspecht/test/overpass_test.dart: buildQuery jede Kategorie hat mindestens einen gültigen Selektor
+✅ /home/runner/work/schluckspecht/schluckspecht/test/overpass_test.dart: parseResponse liest Punkte und Gebäude (center)
+✅ /home/runner/work/schluckspecht/schluckspecht/test/overpass_test.dart: parseResponse Overpass-Laufzeitfehler gilt als Fehler
+✅ /home/runner/work/schluckspecht/schluckspecht/test/overpass_test.dart: parseResponse Müll gilt als Fehler
+✅ /home/runner/work/schluckspecht/schluckspecht/test/overpass_test.dart: fetch fällt bei Fehler auf den nächsten Server zurück
+✅ /home/runner/work/schluckspecht/schluckspecht/test/overpass_test.dart: fetch alle Server tot → OverpassException
+✅ /home/runner/work/schluckspecht/schluckspecht/test/overpass_test.dart: fetch Zeitüberschreitung → nächster Server
+✅ /home/runner/work/schluckspecht/schluckspecht/test/overpass_test.dart: gestaffelt parallel langsamer Server: nach hedgeDelay fragt der nächste, schnellster gewinnt
+✅ /home/runner/work/schluckspecht/schluckspecht/test/overpass_test.dart: gestaffelt parallel Abbruch vor dem Start → SearchCancelled
+✅ /home/runner/work/schluckspecht/schluckspecht/test/overpass_test.dart: searchNearest vergrößert den Radius, bis etwas gefunden wird
+✅ /home/runner/work/schluckspecht/schluckspecht/test/overpass_test.dart: searchNearest nichts gefunden → leeres Ergebnis mit größtem Radius
+✅ /home/runner/work/schluckspecht/schluckspecht/test/overpass_test.dart: Place Adresse und Öffnungszeiten
+✅ /home/runner/work/schluckspecht/schluckspecht/test/overpass_test.dart: Place ohne Adresse → null
+✅ /home/runner/work/schluckspecht/schluckspecht/test/overpass_test.dart: Place Marke statt Name
+✅ /home/runner/work/schluckspecht/schluckspecht/test/geo_test.dart: normalizeDegrees bringt Winkel in 0..360
+✅ /home/runner/work/schluckspecht/schluckspecht/test/geo_test.dart: angleDelta nimmt den kurzen Weg über 0°
+✅ /home/runner/work/schluckspecht/schluckspecht/test/geo_test.dart: angleDelta liegt in (-180, 180]
+✅ /home/runner/work/schluckspecht/schluckspecht/test/geo_test.dart: distanceMeters Berlin Hbf – Hamburg Hbf ≈ 255 km
+✅ /home/runner/work/schluckspecht/schluckspecht/test/geo_test.dart: distanceMeters 1° Breite ≈ 111,2 km
+✅ /home/runner/work/schluckspecht/schluckspecht/test/geo_test.dart: distanceMeters gleicher Punkt = 0
+✅ /home/runner/work/schluckspecht/schluckspecht/test/geo_test.dart: bearingDegrees Hauptrichtungen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/geo_test.dart: bearingDegrees Berlin → Hamburg liegt nordwestlich
+✅ /home/runner/work/schluckspecht/schluckspecht/test/geo_test.dart: cardinal
+✅ /home/runner/work/schluckspecht/schluckspecht/test/geo_test.dart: formatDistance metrisch
+✅ /home/runner/work/schluckspecht/schluckspecht/test/geo_test.dart: formatDistance imperial
+✅ /home/runner/work/schluckspecht/schluckspecht/test/geo_test.dart: formatDistance kaputte Werte werden 0
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: Start: Einstellungen laden, suchen, nächstes Ziel wählen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: Kategorie wechseln: neu suchen, Auswahl und Aufdecken zurücksetzen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: veraltete Suchergebnisse nach Kategoriewechsel werden verworfen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: Nächster blättert durch und behält die Wahl beim Gehen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: Fehler → Fehlerzustand, retry sucht erneut
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: nach Fehler wird bei Bewegung erst nach 30 s automatisch neu gesucht
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: beim Gehen nur neu suchen, wenn ein näherer unbekannter Ort möglich ist
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: Position springt während der Suche weit weg → danach sofort neu suchen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: gedrosselte Neusuche wird nachgeholt, auch ohne neue GPS-Punkte
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: Standortfehler: erneuter Versuch mit wachsendem Abstand
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: ungefährer Standort → Warnung, Einstellungen öffnen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: Kategoriewechsel bricht die laufende Suche ab
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: Hintergrund-Aktualisierung lässt das Ziel stehen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: gespeichertes Ergebnis wird gespeichert und beim nächsten Start sofort gezeigt, frisch gesucht wird trotzdem
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: gespeichertes Ergebnis nicht benutzt: zu alt, woanders oder andere Kategorie
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: gespeichertes Ergebnis kaputter Speicher stört nicht
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: Standort abgelehnt → Status, erneute Anfrage
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: kein Kompass → compassAvailable false, Nadel relativ zu Nord
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: Kalibrierungshinweis ab 30° Ungenauigkeit
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: Pause stoppt Updates, Resume prüft Berechtigung neu
+✅ /home/runner/work/schluckspecht/schluckspecht/test/controller_test.dart: Einheit umschalten wird gespeichert
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tracker_controller_test.dart: ohne Profil gibt es keinen Stand; mit Profil startet bei 0
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tracker_controller_test.dart: Getränke eintragen, Wasser-Erinnerung, Warnung und Limit je einmal
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tracker_controller_test.dart: wird gespeichert und nach 12 h ohne Getränk archiviert
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tracker_controller_test.dart: Abend beenden und Getränk löschen
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tracker_controller_test.dart: eigene Menge: Größe in ml statt Katalog
+✅ /home/runner/work/schluckspecht/schluckspecht/test/tracker_controller_test.dart: kaputte Daten führen zu frischem Start
+::endgroup::
+
+🎉 97 tests passed.
+
+added 1 package in 2s
+
+> test
+> node --test
+
+TAP version 13
+# Subtest: Fotos von alten und verschwundenen Partys werden gefunden, laufende nicht
+ok 1 - Fotos von alten und verschwundenen Partys werden gefunden, laufende nicht
+  ---
+  duration_ms: 3596.741594
+  type: 'test'
+  ...
+# Subtest: Nutzer dürfen den Job nicht aufrufen
+ok 2 - Nutzer dürfen den Job nicht aufrufen
+  ---
+  duration_ms: 4.072094
+  type: 'test'
+  ...
+# Subtest: Job löscht alte Partys und lange ungenutzte anonyme Konten
+ok 3 - Job löscht alte Partys und lange ungenutzte anonyme Konten
+  ---
+  duration_ms: 13.914622
+  type: 'test'
+  ...
+# Subtest: Altes Konto mit frischer Sitzung bleibt
+ok 4 - Altes Konto mit frischer Sitzung bleibt
+  ---
+  duration_ms: 3.243329
+  type: 'test'
+  ...
+# Subtest: my_photo_paths liefert nur eigene Fotos
+ok 5 - my_photo_paths liefert nur eigene Fotos
+  ---
+  duration_ms: 6.401086
+  type: 'test'
+  ...
+# Subtest: delete_my_data löscht das eigene Konto samt Mitgliedschaften
+ok 6 - delete_my_data löscht das eigene Konto samt Mitgliedschaften
+  ---
+  duration_ms: 5.721931
+  type: 'test'
+  ...
+# Subtest: Ohne Anmeldung geht delete_my_data nicht
+ok 7 - Ohne Anmeldung geht delete_my_data nicht
+  ---
+  duration_ms: 0.893462
+  type: 'test'
+  ...
+# Subtest: A legt eine Party an und ist Mitglied
+ok 8 - A legt eine Party an und ist Mitglied
+  ---
+  duration_ms: 3494.005232
+  type: 'test'
+  ...
+# Subtest: B sieht die Party erst nach dem Beitritt
+ok 9 - B sieht die Party erst nach dem Beitritt
+  ---
+  duration_ms: 16.997701
+  type: 'test'
+  ...
+# Subtest: Falscher Code schlägt fehl
+ok 10 - Falscher Code schlägt fehl
+  ---
+  duration_ms: 2.785683
+  type: 'test'
+  ...
+# Subtest: Jeder ändert nur den eigenen Stand
+ok 11 - Jeder ändert nur den eigenen Stand
+  ---
+  duration_ms: 11.690333
+  type: 'test'
+  ...
+# Subtest: C (kein Mitglied) sieht nichts und kann nicht posten
+ok 12 - C (kein Mitglied) sieht nichts und kann nicht posten
+  ---
+  duration_ms: 10.928739
+  type: 'test'
+  ...
+# Subtest: Posts und Reaktionen unter Mitgliedern
+ok 13 - Posts und Reaktionen unter Mitgliedern
+  ---
+  duration_ms: 22.38479
+  type: 'test'
+  ...
+# Subtest: Fotos: nur Mitglieder laden in den Party-Ordner hoch und lesen ihn
+ok 14 - Fotos: nur Mitglieder laden in den Party-Ordner hoch und lesen ihn
+  ---
+  duration_ms: 18.60231
+  type: 'test'
+  ...
+# Subtest: Austreten entfernt nur einen selbst
+ok 15 - Austreten entfernt nur einen selbst
+  ---
+  duration_ms: 11.054518
+  type: 'test'
+  ...
+# Subtest: Posts bekommen die Serverzeit, kein Datum in der Zukunft
+ok 16 - Posts bekommen die Serverzeit, kein Datum in der Zukunft
+  ---
+  duration_ms: 9.742443
+  type: 'test'
+  ...
+# Subtest: A meldet ein Produkt mit Preis; Text wird getrimmt
+ok 17 - A meldet ein Produkt mit Preis; Text wird getrimmt
+  ---
+  duration_ms: 3374.136698
+  type: 'test'
+  ...
+# Subtest: Ungültiges wird abgelehnt
+ok 18 - Ungültiges wird abgelehnt
+  ---
+  duration_ms: 12.324455
+  type: 'test'
+  ...
+# Subtest: Niemand meldet im Namen anderer: der Server setzt den echten Absender
+ok 19 - Niemand meldet im Namen anderer: der Server setzt den echten Absender
+  ---
+  duration_ms: 4.612515
+  type: 'test'
+  ...
+# Subtest: Zeit und Absender setzt der Server
+ok 20 - Zeit und Absender setzt der Server
+  ---
+  duration_ms: 10.475949
+  type: 'test'
+  ...
+# Subtest: Ohne Anmeldung kein Zugriff
+ok 21 - Ohne Anmeldung kein Zugriff
+  ---
+  duration_ms: 5.415992
+  type: 'test'
+  ...
+# Subtest: Andere sehen keine Nutzer-IDs, nur die Zusammenfassung
+ok 22 - Andere sehen keine Nutzer-IDs, nur die Zusammenfassung
+  ---
+  duration_ms: 9.243428
+  type: 'test'
+  ...
+# Subtest: Eigene Meldung nicht selbst bestätigen
+ok 23 - Eigene Meldung nicht selbst bestätigen
+  ---
+  duration_ms: 4.133697
+  type: 'test'
+  ...
+# Subtest: Andere stimmen ab, ändern ihre Stimme; Zähler und eigene Stimme stimmen
+ok 24 - Andere stimmen ab, ändern ihre Stimme; Zähler und eigene Stimme stimmen
+  ---
+  duration_ms: 9.73045
+  type: 'test'
+  ...
+# Subtest: Fremde Stimmen und Meldungen lassen sich nicht ändern oder löschen
+ok 25 - Fremde Stimmen und Meldungen lassen sich nicht ändern oder löschen
+  ---
+  duration_ms: 4.654969
+  type: 'test'
+  ...
+# Subtest: Widerlegt erst bei mind. 3 dagegen und mehr als doppelt so vielen wie dafür
+ok 26 - Widerlegt erst bei mind. 3 dagegen und mehr als doppelt so vielen wie dafür
+  ---
+  duration_ms: 11.718254
+  type: 'test'
+  ...
+# Subtest: Eigene Meldung löschen nimmt die Stimmen mit
+ok 27 - Eigene Meldung löschen nimmt die Stimmen mit
+  ---
+  duration_ms: 5.518526
+  type: 'test'
+  ...
+# Subtest: Tageslimit: höchstens 40 Meldungen pro Nutzer, auch mit altem Datum nicht zu umgehen
+ok 28 - Tageslimit: höchstens 40 Meldungen pro Nutzer, auch mit altem Datum nicht zu umgehen
+  ---
+  duration_ms: 51.285072
+  type: 'test'
+  ...
+1..28
+# tests 28
+# suites 0
+# pass 28
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13766.281888
