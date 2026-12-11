@@ -87,10 +87,11 @@ oder Automatisch). Jeder Reiter, jedes Sheet und die Karte gibt es in beiden Var
 > **Wichtig:** Der Promillewert ist eine Schätzung (Widmark/Watson), kein Messergebnis. Ob du fahren
 > darfst, entscheidet kein Handy. Für Fahranfänger und alle unter 21 gelten in Deutschland 0,0 ‰.
 
-## Server (optional)
+## Server
 
-Party-Modus und Community-Sortiment brauchen einen eigenen Supabase-Server; alles andere läuft ohne.
-Einrichtung in 5 Minuten: [docs/server.md](docs/server.md).
+Party-Modus und Community-Sortiment laufen über einen Supabase-Server in Frankfurt; alles andere
+braucht keinen. Die Builds aus der CI sind fertig damit verbunden. Aufbau, Aufräum-Job und
+Neu-Aufsetzen: [docs/server.md](docs/server.md).
 
 ## Installieren
 
@@ -172,11 +173,15 @@ gestattet. Die veröffentlichten App-Dateien darfst du privat installieren. Deta
 
 ## Datenschutz
 
-Die App schickt deinen Standort nur für die Umkreissuche an einen öffentlichen Overpass-Server
-(OpenStreetMap); Kartenkacheln kommen von tile.openstreetmap.org. Es gibt kein Konto, kein Tracking und
-keine Werbung. Getränke, Profil und Verlauf bleiben auf dem Gerät. Nur im Party-Modus geht der
-geschätzte Promillewert samt Limit an den eigenen Server, nie die einzelnen Getränke. Sortiments-Meldungen
-sind anonym.
+Getränke, Profil, Verlauf, Heimatadresse und Vertrauensperson bleiben auf dem Gerät. Für die
+Umkreissuche geht ein Ausschnitt um deinen Standort an einen öffentlichen Overpass-Server
+(OpenStreetMap), Kartenkacheln kommen von tile.openstreetmap.org. Kein Konto, kein Tracking, keine
+Werbung.
+
+Nur Party-Modus und Sortiments-Meldungen nutzen den Server (Supabase, Frankfurt), anonym und ohne Konto.
+Im Party-Modus wird der geschätzte Promillewert nur nach ausdrücklicher Zustimmung geteilt, nie die
+einzelnen Getränke. Partys werden 7 Tage nach dem Ende gelöscht, alles andere sofort über
+„Meine Daten löschen“. Details: [docs/datenschutz.md](docs/datenschutz.md).
 
 Kartendaten © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL.
 

@@ -15,6 +15,11 @@ concurrency:
 
 env:
   FLUTTER_VERSION: "3.50.2"
+  # Party-Server (Supabase, Frankfurt). Der Publishable Key ist zum Veröffentlichen gedacht:
+  # Er steckt ohnehin in jeder App, die Daten schützt Row Level Security. Secrets oder
+  # Variablen SUPABASE_URL / SUPABASE_ANON_KEY im Repo haben Vorrang.
+  SUPABASE_DEFAULT_URL: https://mkqfpeptmbcytghydjbo.supabase.co
+  SUPABASE_DEFAULT_KEY: sb_publishable_VCWkysrgVXWg8qolUt2rsA_iY1EigvD
 
 jobs:
   test:
@@ -90,8 +95,8 @@ jobs:
       - name: APK bauen
         env:
           # Server für Party und Sortiments-Meldungen (optional; ohne: Funktionen aus)
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL || env.SUPABASE_DEFAULT_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY || env.SUPABASE_DEFAULT_KEY }}
         run: |
           set -o pipefail
           flutter build apk --release --build-number=${{ github.run_number }} \
@@ -126,8 +131,8 @@ jobs:
           cache: true
       - name: IPA bauen
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL || env.SUPABASE_DEFAULT_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY || env.SUPABASE_DEFAULT_KEY }}
         run: |
           set -o pipefail
           xcodebuild -version | tee build-ios.log

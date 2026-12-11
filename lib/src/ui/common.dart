@@ -185,8 +185,8 @@ class _ToastState extends State<_Toast> {
     final top = MediaQuery.paddingOf(context).top + 8;
     return Positioned(
       top: top,
-      left: 0,
-      right: 0,
+      left: 16,
+      right: 16,
       child: IgnorePointer(
         child: Semantics(
           liveRegion: true,
@@ -216,9 +216,12 @@ class _ToastState extends State<_Toast> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          widget.text,
-                          style: AppText.subheadline.copyWith(fontWeight: FontWeight.w600),
+                        // Lange Meldungen umbrechen statt über den Rand zu laufen.
+                        Flexible(
+                          child: Text(
+                            widget.text,
+                            style: AppText.subheadline.copyWith(fontWeight: FontWeight.w600),
+                          ),
                         ),
                       ],
                     ),

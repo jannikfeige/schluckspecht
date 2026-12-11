@@ -132,6 +132,10 @@ void main() {
     expect(find.text('Gemeinsam unterwegs'), findsOneWidget);
     await tester.tap(find.text('Party starten'));
     await frames(tester);
+    // Erst die Zustimmung, dann das Sheet.
+    expect(find.text('Bevor du mitmachst'), findsOneWidget);
+    await tester.tap(find.text('Zustimmen'));
+    await frames(tester);
     await tester.tap(find.bySemanticsLabel('Starten'));
     await frames(tester);
     expect(find.textContaining('Name fehlt'), findsOneWidget);
@@ -143,6 +147,29 @@ void main() {
     expect(find.text('Lena'), findsOneWidget);
     expect(find.text('0,6 ‰'), findsOneWidget);
     expect(find.bySemanticsLabel('Freunde einladen'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('Party: ohne Zustimmung kein Start, Daten löschen', (tester) async {
+    final h = await pumpApp(tester);
+    await openTab(tester, 'Party');
+    await tester.tap(find.text('Party starten'));
+    await frames(tester);
+    await tester.tap(find.text('Abbrechen'));
+    await frames(tester);
+    // Kein Sheet, kein Serveraufruf, Zustimmung nicht gemerkt.
+    expect(find.bySemanticsLabel('Starten'), findsNothing);
+    expect(h.partyApi.calls.where((c) => c.startsWith('create')), isEmpty);
+    expect(h.party.local.consent, isFalse);
+
+    await tester.scrollUntilVisible(find.text('Meine Daten löschen'), 200);
+    await tester.tap(find.text('Meine Daten löschen'));
+    await frames(tester);
+    expect(find.text('Alles auf dem Server löschen?'), findsOneWidget);
+    await tester.tap(find.text('Löschen'));
+    await frames(tester, 20);
+    expect(h.partyApi.calls, contains('deleteMyData'));
+    expect(find.text('Deine Daten sind gelöscht'), findsOneWidget);
     await finish(tester);
   });
 

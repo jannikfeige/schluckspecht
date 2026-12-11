@@ -210,6 +210,42 @@ void main() {
       p.dispose();
     });
 
+    test('Zustimmung bleibt beim Verlassen, Löschen setzt alles zurück', () async {
+      final api = FakePartyApi()..state = stateWith([member('me', 'Jannik')]);
+      final store = MemoryPartyLocalStore();
+      final p = PartyController(api: api, store: store);
+      await p.start();
+      await p.acceptConsent();
+      await p.startOrJoin(name: 'Test', displayName: 'Jannik', color: '#63E6E2');
+      expect(store.value.consent, isTrue);
+      await p.leave();
+      expect(store.value.consent, isTrue);
+
+      await p.startOrJoin(name: 'Test', displayName: 'Jannik', color: '#63E6E2');
+      await p.deleteMyData();
+      expect(api.calls, contains('deleteMyData'));
+      expect(p.inParty, isFalse);
+      expect(store.value.consent, isFalse);
+      expect(store.value.displayName, 'Jannik');
+      expect(PartyLocal.fromJson(store.value.toJson()).consent, isFalse);
+      p.dispose();
+    });
+
+    test('Löschen schlägt fehl: Party und Zustimmung bleiben', () async {
+      final api = FakePartyApi()..state = stateWith([member('me', 'Jannik')]);
+      final store = MemoryPartyLocalStore();
+      final p = PartyController(api: api, store: store);
+      await p.start();
+      await p.acceptConsent();
+      await p.startOrJoin(name: 'Test', displayName: 'Jannik', color: '#63E6E2');
+      api.failWith = Exception('Keine Verbindung');
+      await expectLater(p.deleteMyData(), throwsException);
+      expect(p.inParty, isTrue);
+      expect(store.value.consent, isTrue);
+      expect(p.busy, isFalse);
+      p.dispose();
+    });
+
     test('ohne Server: nichts passiert', () async {
       final api = FakePartyApi(configured: false);
       final store = MemoryPartyLocalStore()..value = const PartyLocal(partyId: 'p1');

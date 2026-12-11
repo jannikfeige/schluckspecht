@@ -130,6 +130,9 @@ class DemoPartyApi implements PartyApi {
   Future<void> deletePost(String postId) async => _posts = [..._posts.where((p) => p.id != postId)];
 
   @override
+  Future<void> deleteMyData() async => joined = false;
+
+  @override
   Future<void Function()> subscribe(String partyId, void Function() onChange) async => () {};
 }
 

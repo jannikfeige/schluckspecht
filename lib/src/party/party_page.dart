@@ -4,6 +4,9 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../backend/backend.dart';
 
 import '../theme.dart';
 import '../tracker/calc.dart';
@@ -63,6 +66,8 @@ class _PartyPageState extends State<PartyPage> {
       showToast(context, 'Party-Server fehlt noch', error: true);
       return;
     }
+    if (!_p.local.consent && !await _askConsent()) return;
+    if (!mounted) return;
     final result = await showCupertinoSheet<_PartyForm>(
       context: context,
       scrollableBuilder: (context, controller) => GlassSheetSurface(
@@ -78,6 +83,70 @@ class _PartyPageState extends State<PartyPage> {
         color: result.color,
       );
       if (mounted) showToast(context, start ? 'Party gestartet' : 'Beigetreten');
+    } catch (e) {
+      if (mounted) showToast(context, '$e', error: true);
+    }
+  }
+
+  /// Einmal vor dem ersten Start oder Beitritt: Was geteilt und gespeichert wird.
+  Future<bool> _askConsent() async {
+    final ok = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: const Text('Bevor du mitmachst'),
+        content: const Text(
+          '\nDein Spitzname, dein geschätzter Promillewert, dein Limit und deine Posts und '
+          'Fotos werden mit der Gruppe geteilt und dafür auf dem Schluckspecht-Server '
+          '(Supabase, Frankfurt) gespeichert.\n\n'
+          'Was du trinkst, dein Gewicht und dein Standort bleiben auf dem Handy. '
+          'Partys werden 7 Tage nach dem Ende gelöscht, alles andere jederzeit hier '
+          'unter „Meine Daten löschen“.',
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => unawaited(_openPrivacy()),
+            child: const Text('Datenschutz lesen'),
+          ),
+          CupertinoDialogAction(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Abbrechen'),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Zustimmen'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return false;
+    await _p.acceptConsent();
+    return true;
+  }
+
+  Future<void> _openPrivacy() async {
+    try {
+      await launchUrl(Uri.parse(privacyUrl), mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (mounted) showToast(context, 'Link ließ sich nicht öffnen', error: true);
+    }
+  }
+
+  Future<void> _deleteData() async {
+    final ok = await confirmDialog(
+      context,
+      title: 'Alles auf dem Server löschen?',
+      message:
+          'Gelöscht werden deine Party-Mitgliedschaften, Posts, Fotos, Reaktionen und '
+          'Sortiments-Meldungen. Partys, die du gestartet hast, enden für alle. '
+          'Dein Tracker auf dem Handy bleibt.',
+      confirm: 'Löschen',
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    try {
+      await _p.deleteMyData();
+      if (mounted) showToast(context, 'Deine Daten sind gelöscht');
     } catch (e) {
       if (mounted) showToast(context, '$e', error: true);
     }
@@ -205,6 +274,12 @@ class _PartyPageState extends State<PartyPage> {
                               onStart: () => _openSheet(start: true),
                               onJoin: () => _openSheet(start: false),
                             ),
+                            if (_p.configured)
+                              _PrivacyCard(
+                                busy: _p.busy,
+                                onPrivacy: _openPrivacy,
+                                onDelete: _deleteData,
+                              ),
                           ],
                   ),
                 ),
@@ -359,7 +434,47 @@ class _PartyPageState extends State<PartyPage> {
       const GroupFooter(
         'Geteilt wird nur dein geschätzter Wert und dein Limit, nicht was du trinkst.',
       ),
+      _PrivacyCard(busy: _p.busy, onPrivacy: _openPrivacy, onDelete: _deleteData),
     ];
+  }
+}
+
+/// Datenschutz-Link und „Meine Daten löschen“, unten auf der Party-Seite.
+class _PrivacyCard extends StatelessWidget {
+  const _PrivacyCard({required this.busy, required this.onPrivacy, required this.onDelete});
+
+  final bool busy;
+  final Future<void> Function() onPrivacy;
+  final Future<void> Function() onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const GroupHeader('Deine Daten'),
+        GroupCard(
+          child: Column(
+            children: [
+              ActionRow(
+                icon: CupertinoIcons.lock_shield_fill,
+                iconColor: AppColors.good,
+                title: 'Datenschutz',
+                onTap: onPrivacy,
+              ),
+              const RowDivider(indent: 58),
+              ActionRow(
+                icon: CupertinoIcons.trash_fill,
+                iconColor: AppColors.danger,
+                title: 'Meine Daten löschen',
+                subtitle: 'Alles von diesem Handy auf dem Server',
+                onTap: busy ? null : onDelete,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 

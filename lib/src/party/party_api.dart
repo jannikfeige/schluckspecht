@@ -112,6 +112,10 @@ abstract interface class PartyApi {
   Future<void> react(String partyId, String postId, String emoji, bool on);
   Future<void> deletePost(String postId);
 
+  /// Löscht alles dieses Geräts auf dem Server: Konto, Mitgliedschaften, Posts, Fotos,
+  /// Reaktionen und Sortiments-Meldungen.
+  Future<void> deleteMyData();
+
   /// Live-Updates; gibt eine Abmeldefunktion zurück.
   Future<void Function()> subscribe(String partyId, void Function() onChange);
 }
@@ -286,6 +290,25 @@ class SupabasePartyApi implements PartyApi {
         _urlCache.remove(path);
       } catch (_) {}
     }
+  });
+
+  @override
+  Future<void> deleteMyData() => _guard(() async {
+    final db = Backend.client;
+    // Nie angemeldet: Dann liegt auf dem Server auch nichts.
+    if (db.auth.currentSession == null) return;
+    // Erst die eigenen Fotos (die darf nur die Storage-API löschen), dann das Konto.
+    // Was dabei liegen bleibt, räumt der tägliche Job auf dem Server ab.
+    try {
+      final rows = await db.rpc('my_photo_paths');
+      final paths = [for (final p in (rows as List? ?? const [])) '$p'];
+      for (var i = 0; i < paths.length; i += 100) {
+        await db.storage.from(_bucket).remove(paths.sublist(i, math.min(i + 100, paths.length)));
+      }
+    } catch (_) {}
+    await db.rpc('delete_my_data');
+    _urlCache.clear();
+    await db.auth.signOut(scope: SignOutScope.local);
   });
 
   /// Läuft ein Link in der nächsten halben Stunde ab, wird er neu signiert.

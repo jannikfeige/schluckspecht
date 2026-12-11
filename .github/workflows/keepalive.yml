@@ -1,0 +1,27 @@
+name: Server wach halten
+
+# Kostenlose Supabase-Projekte schlafen nach 7 Tagen ohne Anfragen ein. Dann ginge der
+# Party-Modus erst wieder, wenn jemand das Projekt im Dashboard aufweckt. Eine kleine
+# Leseanfrage alle drei Tage verhindert das (sie liefert wegen Row Level Security nichts).
+
+on:
+  schedule:
+    - cron: "41 7 */3 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Anfrage an den Server
+        env:
+          URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL || 'https://mkqfpeptmbcytghydjbo.supabase.co' }}
+          KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY || 'sb_publishable_VCWkysrgVXWg8qolUt2rsA_iY1EigvD' }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 10 \
+            "$URL/rest/v1/parties?select=id&limit=1" -H "apikey: $KEY")
+          echo "HTTP $code"
+          test "$code" = 200

@@ -8,6 +8,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const String supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
+/// Datenschutzerklärung (liegt im Repo und ist so immer aktuell).
+const String privacyUrl =
+    'https://github.com/jannikfeige/schluckspecht/blob/main/docs/datenschutz.md';
+
 bool get backendConfigured => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
 /// Fehler mit verständlicher Meldung für die Oberfläche.

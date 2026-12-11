@@ -22,18 +22,29 @@ enum PartyStatus { idle, loading, ready, error }
 
 /// Was lokal über die Party gemerkt wird (Name und Farbe auch ohne Party).
 class PartyLocal {
-  const PartyLocal({this.partyId, this.code, this.displayName = '', this.color = '#63E6E2'});
+  const PartyLocal({
+    this.partyId,
+    this.code,
+    this.displayName = '',
+    this.color = '#63E6E2',
+    this.consent = false,
+  });
 
   final String? partyId;
   final String? code;
   final String displayName;
   final String color;
 
+  /// Hat zugestimmt, dass Spitzname, geschätzter Wert, Limit und Posts mit der Gruppe geteilt
+  /// und auf dem Server gespeichert werden.
+  final bool consent;
+
   Map<String, Object?> toJson() => {
     'partyId': partyId,
     'code': code,
     'displayName': displayName,
     'color': color,
+    'consent': consent,
   };
 
   static PartyLocal fromJson(Object? json) {
@@ -43,6 +54,7 @@ class PartyLocal {
       code: json['code'] as String?,
       displayName: '${json['displayName'] ?? ''}',
       color: kPartyColors.contains(json['color']) ? json['color'] as String : kPartyColors.first,
+      consent: json['consent'] == true,
     );
   }
 }
@@ -245,6 +257,7 @@ class PartyController extends ChangeNotifier {
         code: party.code,
         displayName: displayName,
         color: color,
+        consent: _local.consent,
       );
       await store.save(_local);
       _data = null;
@@ -266,12 +279,49 @@ class PartyController extends ChangeNotifier {
       // Lokal trotzdem verlassen.
     }
     _disconnect();
-    _local = PartyLocal(displayName: _local.displayName, color: _local.color);
+    _local = PartyLocal(
+      displayName: _local.displayName,
+      color: _local.color,
+      consent: _local.consent,
+    );
     await store.save(_local);
     _data = null;
     _status = PartyStatus.idle;
     _error = null;
     _notify();
+  }
+
+  Future<void> acceptConsent() async {
+    _local = PartyLocal(
+      partyId: _local.partyId,
+      code: _local.code,
+      displayName: _local.displayName,
+      color: _local.color,
+      consent: true,
+    );
+    await store.save(_local);
+    _notify();
+  }
+
+  /// Löscht alles auf dem Server und vergisst die Party samt Zustimmung.
+  /// Spitzname und Farbe bleiben (die liegen nur auf dem Gerät).
+  Future<void> deleteMyData() async {
+    if (_busy) return;
+    _busy = true;
+    _notify();
+    try {
+      await api.deleteMyData();
+      _disconnect();
+      _local = PartyLocal(displayName: _local.displayName, color: _local.color);
+      await store.save(_local);
+      _data = null;
+      _lastSent = null;
+      _status = PartyStatus.idle;
+      _error = null;
+    } finally {
+      _busy = false;
+      _notify();
+    }
   }
 
   Future<void> post(String? body, Uint8List? jpeg) async {

@@ -191,6 +191,12 @@ class FakePartyApi implements PartyApi {
   Future<void> deletePost(String postId) async => calls.add('delete $postId');
 
   @override
+  Future<void> deleteMyData() async {
+    calls.add('deleteMyData');
+    _check();
+  }
+
+  @override
   Future<void Function()> subscribe(String partyId, void Function() onChange) async {
     this.onChange = onChange;
     calls.add('subscribe');
